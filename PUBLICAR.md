@@ -12,7 +12,10 @@ Sube estos archivos, con las carpetas tal como están:
 - `sw.js`
 - `manifest.webmanifest`
 - `catalogo.json`
-- la carpeta `iconos/` completa
+- `apple-touch-icon.png`
+- `icono-192.png`
+- `icono-512.png`
+- `icono-maskable-512.png`
 
 La carpeta `herramientas/` y este archivo no hacen falta.
 

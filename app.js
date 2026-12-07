@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.2.2";
+const VERSION_APP = "1.2.3";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
@@ -1706,6 +1706,8 @@ const AYUDA = [
     "Al final de esta ayuda está el botón para abrirla.",
     "Cuando creas una canción, Corario te pregunta si la quieres compartir allí: copia la canción con su código y abre la página para que la pegues en una publicación.",
     "Para agregar una canción que viste en la página, copia el texto completo de la publicación y en Corario toca Importar.",
+    "Para invitar a alguien a instalar Corario Abel, envíale este link: fajarua.github.io/Corario/descargar.html. Reconoce si su teléfono es Android o iPhone y le explica cómo instalarla.",
+    "Para actualizar en Android, descarga la versión nueva desde ese mismo link e instálala encima: no se pierden tus canciones, listas ni favoritas.",
   ]],
   ["Personalizar", [
     "Toca el engranaje en Canciones para abrir Ajustes.",

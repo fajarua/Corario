@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.1.1";
+const VERSION_APP = "1.2.0";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
@@ -90,6 +90,11 @@ const P = {
   copiar: "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
   texto: "M14 17H4v2h10v-2zm6-8H4v2h16V9zM4 15h16v-2H4v2zM4 5v2h16V5H4z",
   lista: "M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18A3 3 0 0 0 16 14a3 3 0 1 0 3 3V8h3V6h-5z",
+  qr: "M3 11h8V3H3v8zm2-6h4v4H5V5zM3 21h8v-8H3v8zm2-6h4v4H5v-4zM13 3v8h8V3h-8zm6 6h-4V5h4v4zM19 19h2v2h-2zM13 13h2v2h-2zM15 15h2v2h-2zM13 17h2v2h-2zM15 19h2v2h-2zM17 17h2v2h-2zM17 13h2v2h-2zM19 15h2v2h-2z",
+  reloj: "M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z",
+  cantada: "M16.53 11.06 15.47 10l-4.88 4.88-2.12-2.12-1.06 1.06L10.59 17l5.94-5.94zM19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z",
+  ojoTachado: "M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46A11.804 11.804 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78 3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z",
+  pantalla: "M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z",
 };
 const ico = (n, cls = "") => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 
@@ -127,7 +132,10 @@ function hsl(h, s, l) {
 }
 
 // ---------- Almacenamiento ----------
-const K = { canc: "corario-canciones", listas: "corario-listas", pref: "corario-pref", cat: "corario-catalogo", resp: "corario-ultimo-respaldo" };
+const K = {
+  canc: "corario-canciones", listas: "corario-listas", pref: "corario-pref", cat: "corario-catalogo", resp: "corario-ultimo-respaldo",
+  hist: "corario-historial", primerUso: "corario-primer-uso", recordar: "corario-recordar-respaldo",
+};
 let canciones = [];
 let listas = [];
 let pref = { ...PREF_INICIAL };
@@ -141,6 +149,55 @@ function guardarJSON(k, v) {
 const guardarCanciones = () => guardarJSON(K.canc, canciones);
 const guardarListas = () => guardarJSON(K.listas, listas);
 const guardarPref = () => guardarJSON(K.pref, pref);
+
+// ---------- Historial de canciones cantadas (igual que en Android) ----------
+// Para cada canción (uuid), las fechas "aaaa-mm-dd" en que se cantó. Se llena solo al proyectar,
+// o al marcar una lista o una canción como cantada.
+const MAX_FECHAS = 60, DIAS_OLVIDADA = 180;
+let historial = {};
+const guardarHistorial = () => guardarJSON(K.hist, historial);
+const fechaIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const hoyIso = () => fechaIso();
+function diasDesde(iso) {
+  const [a, m, d] = iso.split("-").map(Number), h = new Date();
+  return Math.round((new Date(h.getFullYear(), h.getMonth(), h.getDate()) - new Date(a, m - 1, d)) / 864e5);
+}
+function haceCuanto(iso) {
+  const d = diasDesde(iso);
+  return d <= 0 ? "hoy" : d === 1 ? "ayer" : d < 14 ? `hace ${d} días` : d < 60 ? `hace ${Math.floor(d / 7)} semanas`
+    : d < 365 ? `hace ${Math.floor(d / 30)} meses` : "hace más de un año";
+}
+function fechaLarga(iso) {
+  const [a, m, d] = iso.split("-").map(Number);
+  const t = new Date(a, m - 1, d).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+const ultimaVez = u => (historial[u] || []).reduce((a, b) => (b > a ? b : a), "");
+function resumenHistorial(u) {
+  const f = historial[u] || []; if (!f.length) return null;
+  return `Cantada ${f.length === 1 ? "1 vez" : f.length + " veces"} · la última ${haceCuanto(ultimaVez(u))}`;
+}
+function marcarCantadas(uuids) {
+  const hoy = hoyIso(); let cambio = false;
+  for (const u of uuids) {
+    if (esNota(u)) continue;
+    const f = historial[u] || [];
+    if (!f.includes(hoy)) { historial[u] = [...f, hoy].sort().slice(-MAX_FECHAS); cambio = true; }
+  }
+  if (cambio) guardarHistorial();
+}
+function desmarcarHoy(u) {
+  const f = (historial[u] || []).filter(x => x !== hoyIso());
+  if (f.length) historial[u] = f; else delete historial[u];
+  guardarHistorial();
+}
+function mezclarHistorial(otro) {
+  if (!otro || typeof otro !== "object") return;
+  for (const [u, f] of Object.entries(otro)) {
+    if (Array.isArray(f)) historial[u] = [...new Set([...(historial[u] || []), ...f])].sort().slice(-MAX_FECHAS);
+  }
+  guardarHistorial();
+}
 
 function indexar(c) { indice.set(c.uuid, paraBuscar([c.titulo, c.numero, c.autor, c.etiqueta, c.temas, c.letra].filter(v => v != null).join(" "))); }
 const porUuid = u => canciones.find(c => c.uuid === u);
@@ -298,8 +355,8 @@ function render() {
   const q = new URLSearchParams(consulta || "");
   const [a, b, c] = partes;
   const pestanas = $("#pestanas");
-  pestanas.hidden = ["proyectar", "editar"].includes(a);
-  const activa = !a || a === "c" ? "canciones" : a === "lista" ? "listas" : a;
+  pestanas.hidden = ["proyectar", "editar", "pantalla"].includes(a);
+  const activa = !a || a === "c" ? "canciones" : a === "lista" || a === "historial" ? "listas" : a;
   $$("#pestanas a").forEach(x => x.classList.toggle("activa", x.dataset.p === activa));
   switch (a) {
     case undefined: pantallaCanciones(venia !== "" && venia !== "/"); break;
@@ -309,6 +366,8 @@ function render() {
     case "lista": if (c === "armar") pantallaArmador(b); else pantallaLista(b); break;
     case "proyectar": pantallaProyectar(b, decodeURIComponent(c)); break;
     case "importar": pantallaImportar(q.get("d")); break;
+    case "historial": pantallaHistorial(); break;
+    case "pantalla": pantallaPublico(); break;
     case "respaldo": pantallaRespaldo(); break;
     case "ajustes": pantallaAjustes(); break;
     case "ayuda": pantallaAyuda(); break;
@@ -404,10 +463,182 @@ async function textoLista(l, cs, conCodigo = true) {
     return `${++n}. ${c.titulo}${c.tono ? ` (${c.tono})` : ""}`;
   }).filter(Boolean);
   let t = "📋 " + l.nombre + (l.fecha ? " — " + l.fecha : "") + "\n" + lineas.join("\n");
-  if (conCodigo) t += "\n\n— Para importar la lista en Corario, copia este mensaje y abre Importar en la app:\n" + await codificar({ v: 1, lista: l.nombre, fecha: l.fecha, c: cs.map(aCompartida) });
+  if (conCodigo) t += "\n\n— Para importar la lista en Corario, copia este mensaje y abre Importar en la app:\n" + await codificar(paqueteLista(l, cs, false));
   else t += "\n" + cs.map((c, i) => `\n${i + 1}. ${c.titulo.toUpperCase()}\n${c.letra.trim()}`).join("\n");
   return t;
 }
+// ---------- Código QR (generado aquí mismo, sin internet; el mismo formato que lee Android) ----------
+const URL_WEB = "https://fajarua.github.io/Corario/";
+const enlaceWeb = codigo => URL_WEB + "#/importar?d=" + codigo.replace(/^CORARIO1:/, "");
+
+/**
+ * Lista con sus indicaciones en orden (campo i). compacto (para el QR): las canciones del catálogo, que todos tienen,
+ * viajan solo con su nombre e identificador; las propias o editadas van completas. Igual que en Android.
+ */
+function paqueteLista(l, cs, compacto) {
+  const presentes = new Set(cs.map(c => c.uuid));
+  return {
+    v: 1, lista: l.nombre, fecha: l.fecha,
+    c: cs.map(c => compacto && c.origen === "catalogo" ? { t: c.titulo, o: c.tono || "", r: c.ritmo, l: "", u: c.uuid } : aCompartida(c)),
+    i: l.canciones.filter(e => esNota(e) || presentes.has(e)),
+  };
+}
+
+const QR = (() => {
+  // Tablas de la norma QR (versiones 1 a 40) para corrección L y M.
+  const ECC = {
+    L: [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    M: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
+  };
+  const BLOQUES = {
+    L: [-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25],
+    M: [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49],
+  };
+  const FORMATO = { L: 1, M: 0 };
+  const MASCARAS = [
+    (x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, x => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+    (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => x * y % 2 + x * y % 3 === 0,
+    (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0,
+  ];
+  const bit = (v, i) => ((v >>> i) & 1) !== 0;
+  function modulosDatos(ver) {
+    let r = (16 * ver + 128) * ver + 64;
+    if (ver >= 2) { const n = Math.floor(ver / 7) + 2; r -= (25 * n - 10) * n - 55; if (ver >= 7) r -= 36; }
+    return r;
+  }
+  const palabrasDatos = (ver, ecl) => Math.floor(modulosDatos(ver) / 8) - ECC[ecl][ver] * BLOQUES[ecl][ver];
+  function mult(x, y) { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 0xFF; }
+  function divisor(grado) {
+    const r = new Array(grado).fill(0); r[grado - 1] = 1; let raiz = 1;
+    for (let i = 0; i < grado; i++) {
+      for (let j = 0; j < r.length; j++) { r[j] = mult(r[j], raiz); if (j + 1 < r.length) r[j] ^= r[j + 1]; }
+      raiz = mult(raiz, 0x02);
+    }
+    return r;
+  }
+  function residuo(datos, div) {
+    const r = div.map(() => 0);
+    for (const b of datos) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= mult(c, f); }); }
+    return r;
+  }
+  function alineacion(ver) {
+    if (ver === 1) return [];
+    const n = Math.floor(ver / 7) + 2, paso = Math.floor((ver * 8 + n * 3 + 5) / (n * 4 - 4)) * 2, r = [6];
+    for (let p = ver * 4 + 10; r.length < n; p -= paso) r.splice(1, 0, p);
+    return r;
+  }
+
+  /** Devuelve la matriz (filas de true/false) o null si el texto no cabe. */
+  function crear(texto, ecl = "M") {
+    const bytes = new TextEncoder().encode(texto);
+    let ver = 1;
+    for (; ver <= 40; ver++) if (4 + (ver < 10 ? 8 : 16) + bytes.length * 8 <= palabrasDatos(ver, ecl) * 8) break;
+    if (ver > 40) return ecl === "M" ? crear(texto, "L") : null;
+    const cap = palabrasDatos(ver, ecl) * 8, bits = [];
+    const poner = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >>> i) & 1); };
+    poner(4, 4); poner(bytes.length, ver < 10 ? 8 : 16); bytes.forEach(b => poner(b, 8));
+    poner(0, Math.min(4, cap - bits.length)); poner(0, (8 - bits.length % 8) % 8);
+    for (let p = 0xEC; bits.length < cap; p ^= 0xEC ^ 0x11) poner(p, 8);
+    const datos = [];
+    for (let i = 0; i < bits.length; i += 8) datos.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
+    // Corrección de errores e intercalado de bloques.
+    const nb = BLOQUES[ecl][ver], ne = ECC[ecl][ver], total = Math.floor(modulosDatos(ver) / 8);
+    const cortos = nb - total % nb, largoCorto = Math.floor(total / nb), div = divisor(ne), bloques = [];
+    for (let i = 0, k = 0; i < nb; i++) {
+      const dat = datos.slice(k, k + largoCorto - ne + (i < cortos ? 0 : 1)); k += dat.length;
+      const ecc = residuo(dat, div); if (i < cortos) dat.push(0);
+      bloques.push(dat.concat(ecc));
+    }
+    const final = [];
+    for (let i = 0; i < bloques[0].length; i++) bloques.forEach((b, j) => { if (i !== largoCorto - ne || j >= cortos) final.push(b[i]); });
+    // Matriz con patrones fijos.
+    const t = ver * 4 + 17;
+    const m = Array.from({ length: t }, () => new Array(t).fill(false));
+    const fija = Array.from({ length: t }, () => new Array(t).fill(false));
+    const fijar = (x, y, v) => { m[y][x] = v; fija[y][x] = true; };
+    for (let i = 0; i < t; i++) { fijar(6, i, i % 2 === 0); fijar(i, 6, i % 2 === 0); }
+    const buscador = (cx, cy) => {
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy));
+        if (x >= 0 && x < t && y >= 0 && y < t) fijar(x, y, d !== 2 && d !== 4);
+      }
+    };
+    buscador(3, 3); buscador(t - 4, 3); buscador(3, t - 4);
+    const al = alineacion(ver), na = al.length;
+    for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) {
+      if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) fijar(al[i] + dx, al[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }
+    const formato = mascara => {
+      const d = FORMATO[ecl] << 3 | mascara; let r = d;
+      for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = (d << 10 | r) ^ 0x5412;
+      for (let i = 0; i <= 5; i++) fijar(8, i, bit(b, i));
+      fijar(8, 7, bit(b, 6)); fijar(8, 8, bit(b, 7)); fijar(7, 8, bit(b, 8));
+      for (let i = 9; i < 15; i++) fijar(14 - i, 8, bit(b, i));
+      for (let i = 0; i < 8; i++) fijar(t - 1 - i, 8, bit(b, i));
+      for (let i = 8; i < 15; i++) fijar(8, t - 15 + i, bit(b, i));
+      fijar(8, t - 8, true);
+    };
+    formato(0);
+    if (ver >= 7) {
+      let r = ver; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25);
+      const b = ver << 12 | r;
+      for (let i = 0; i < 18; i++) { const a = t - 11 + i % 3, c = Math.floor(i / 3); fijar(a, c, bit(b, i)); fijar(c, a, bit(b, i)); }
+    }
+    // Datos en zigzag.
+    let k = 0;
+    for (let der = t - 1; der >= 1; der -= 2) {
+      if (der === 6) der = 5;
+      for (let v = 0; v < t; v++) for (let j = 0; j < 2; j++) {
+        const x = der - j, y = ((der + 1) & 2) === 0 ? t - 1 - v : v;
+        if (!fija[y][x] && k < final.length * 8) { m[y][x] = bit(final[k >>> 3], 7 - (k & 7)); k++; }
+      }
+    }
+    // Se elige la máscara que deja el código más fácil de leer.
+    const aplicar = n => { for (let y = 0; y < t; y++) for (let x = 0; x < t; x++) if (!fija[y][x] && MASCARAS[n](x, y)) m[y][x] = !m[y][x]; };
+    const castigo = () => {
+      let p = 0, oscuros = 0;
+      for (let y = 0; y < t; y++) for (let x = 0; x < t; x++) {
+        if (m[y][x]) oscuros++;
+        if (x < t - 1 && y < t - 1 && m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1]) p += 3;
+      }
+      for (let a = 0; a < t; a++) {
+        let fx = 1, fy = 1;
+        for (let b = 1; b < t; b++) {
+          if (m[a][b] === m[a][b - 1]) { fx++; if (fx === 5) p += 3; else if (fx > 5) p++; } else fx = 1;
+          if (m[b][a] === m[b - 1][a]) { fy++; if (fy === 5) p += 3; else if (fy > 5) p++; } else fy = 1;
+        }
+      }
+      return p + Math.floor(Math.abs(oscuros * 20 - t * t * 10) / (t * t)) * 10;
+    };
+    let mejor = 0, menor = Infinity;
+    for (let n = 0; n < 8; n++) { aplicar(n); formato(n); const c = castigo(); if (c < menor) { menor = c; mejor = n; } aplicar(n); }
+    aplicar(mejor); formato(mejor);
+    return m;
+  }
+
+  /** SVG en blanco y negro con margen, listo para mostrar. */
+  function svg(texto) {
+    const m = crear(texto); if (!m) return null;
+    const t = m.length, b = 4; let d = "";
+    m.forEach((fila, y) => fila.forEach((v, x) => { if (v) d += `M${x + b} ${y + b}h1v1h-1z`; }));
+    return `<svg class="qr" viewBox="0 0 ${t + 2 * b} ${t + 2 * b}" shape-rendering="crispEdges" role="img" aria-label="Código QR">
+      <rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  return { crear, svg };
+})();
+
+function dialogoQR(titulo, enlace) {
+  const s = QR.svg(enlace);
+  abrirDialogo(`<h3>${esc(titulo)}</h3>
+    ${s ? `<div class="caja-qr">${s}</div>
+      <p><b>iPhone:</b> ábrelo con la cámara del teléfono.<br><b>Android:</b> en Corario › Listas toca el ícono de QR (o Importar › Escanear QR).</p>`
+      : `<p>Es demasiado contenido para un código QR. Usa Compartir › WhatsApp en su lugar.</p>`}
+    <div class="pie"><button class="boton" id="qrOk">Cerrar</button></div>`);
+  $("#qrOk").onclick = cerrarDialogo;
+}
+
 async function copiar(t) {
   try { await navigator.clipboard.writeText(t); }
   catch {
@@ -518,15 +749,17 @@ function pintarListado() {
   ul.innerHTML = filasHTML(r, c => c.favorita ? ico("estrella", "estrella") : "");
 }
 
-/** Filas del listado de canciones; [final] dibuja lo que va a la derecha de cada fila. */
-function filasHTML(r, final) {
+/** Filas del listado de canciones; [final] dibuja lo que va a la derecha de cada fila; [conHistorial] dice cuándo se cantó. */
+function filasHTML(r, final, conHistorial = false) {
   return r.map(({ c, v, base }) => {
     const sub = [c.numero != null ? "Nº " + c.numero : c.tipo, c.ritmo, c.autor].filter(Boolean).join(" · ");
+    const ult = conHistorial ? ultimaVez(c.uuid) : "";
     return `<li class="cancion ${base ? "base" : ""}" data-u="${esc(c.uuid)}">
       <div class="insignia">${esc((c.tono || "?").replace(" menor", "m"))}</div>
       <div class="info">${base ? `<div class="etiqueta-base">CANCIÓN BASE</div>` : ""}
         <div class="titulo">${esc(c.titulo)}</div>
         <div class="sub">${esc(sub)}</div>
+        ${ult ? `<div class="cantada">Cantada ${esc(haceCuanto(ult))}</div>` : ""}
         ${v ? `<div class="verso">«${esc(v)}»</div>` : ""}</div>
       ${final(c)}</li>`;
   }).join("");
@@ -579,6 +812,8 @@ function pantallaDetalle(uuid) {
         ${c.autor ? `<span class="dato">${esc(c.autor)}</span>` : ""}
       </div>
       ${temas.length ? `<div class="datos">${temas.map(t => `<span class="dato" style="background:none;border:1px solid var(--borde)">${esc(t)}</span>`).join("")}</div>` : ""}
+      <div class="historial-cancion">${ico("reloj")}<span>${esc(resumenHistorial(c.uuid) || "Aún no está en tu historial")}</span>
+        <button class="enlace" id="cantada">${(historial[c.uuid] || []).includes(hoyIso()) ? "Quitar la de hoy" : "Cantada hoy"}</button></div>
       <div class="acciones">
         <button class="boton" data-ir="#/proyectar/c/${encodeURIComponent(c.uuid)}">${ico("proyectar")}Proyectar</button>
         ${c.link
@@ -590,11 +825,16 @@ function pantallaDetalle(uuid) {
     </main>`;
   $("#fav").onclick = () => { c.favorita = !c.favorita; guardarCanciones(); pantallaDetalle(uuid); aviso(c.favorita ? "Agregada a favoritas" : "Quitada de favoritas"); };
   $("#compartir").onclick = () => menuCompartir("Compartir «" + c.titulo + "»", con => textoCancion(c, con));
+  $("#cantada").onclick = () => {
+    if ((historial[c.uuid] || []).includes(hoyIso())) desmarcarHoy(c.uuid); else marcarCantadas([c.uuid]);
+    const y = scrollY; pantallaDetalle(uuid); scrollTo(0, y);
+  };
   const tam = d => { pref.tamLetra = Math.min(36, Math.max(13, pref.tamLetra + d)); guardarPref(); aplicarTema(); };
   $("#menos").onclick = () => tam(-2);
   $("#masA").onclick = () => tam(2);
   $("#mas").onclick = () => menu(null, [
     { icono: "agregarLista", texto: "Agregar a una lista", accion: () => dialogoAgregarALista([c.uuid]) },
+    { icono: "qr", texto: "Código QR", nota: "Para pasarla a otro teléfono", accion: async () => dialogoQR("QR de «" + c.titulo + "»", enlaceWeb(await codificar({ v: 1, c: [aCompartida(c)] }))) },
     { icono: "copiar", texto: "Copiar la letra", accion: () => copiar(c.titulo + "\n\n" + c.letra) },
     { icono: "borrar", texto: "Borrar canción", accion: async () => {
       if (!(await confirmar("¿Borrar «" + c.titulo + "»?", "Se quita de este teléfono y de tus listas. Esto no se puede deshacer.", "Borrar", true))) return;
@@ -733,7 +973,9 @@ function nuevaLista(despues) {
 }
 
 function pantallaListas() {
-  app.innerHTML = barra("Listas") + `<main class="pagina">
+  app.innerHTML = barra("Listas", "",
+    `<button class="icono" id="recibirQR" aria-label="Recibir una lista con código QR">${ico("qr")}</button>
+     <button class="icono" data-ir="#/historial" aria-label="Historial de canciones cantadas">${ico("reloj")}</button>`) + `<main class="pagina">
     ${listas.length ? listas.map(l => `<div class="item-lista" data-ir="#/lista/${l.id}">
         <div class="insignia">${ico("lista")}</div>
         <div class="info"><div class="titulo">${esc(l.nombre)}</div><div class="sub">${esc([l.fecha, numCanciones(l) === 1 ? "1 canción" : numCanciones(l) + " canciones"].filter(Boolean).join(" · "))}</div></div>
@@ -741,6 +983,15 @@ function pantallaListas() {
       : `<div class="vacio">${ico("lista")}<p>Aún no tienes listas.<br>Crea una para el próximo servicio con el botón +.</p></div>`}
     </main><div class="flotantes"><button class="fab" id="nueva" aria-label="Nueva lista">${ico("mas")}</button></div>`;
   $("#nueva").onclick = () => nuevaLista();
+  $("#recibirQR").onclick = () => {
+    abrirDialogo(`<h3>Recibir una lista con código QR</h3>
+      <ol><li>Abre la <b>cámara</b> del ${esIOS ? "iPhone" : "teléfono"} y apunta al código QR que te muestran.</li>
+      <li>Toca el aviso amarillo que aparece: se abre Corario con las canciones de la lista.</li>
+      <li>Toca <b>Agregar a mi biblioteca</b>.</li></ol>
+      <p>Si tienes Corario instalado en la pantalla de inicio y el código se abrió en Safari, toca allí <b>Copiar código</b> y pégalo en Corario › Importar (la flecha hacia abajo en Canciones).</p>
+      <div class="pie"><button class="boton" id="qrOk">Entendido</button></div>`);
+    $("#qrOk").onclick = cerrarDialogo;
+  };
 }
 
 function pantallaLista(id) {
@@ -795,6 +1046,10 @@ function pantallaLista(id) {
   $("#proy").onclick = () => ir("#/proyectar/l/" + l.id);
   $("#comp").onclick = () => menuCompartir("Compartir «" + l.nombre + "»", con => textoLista(l, cs, con));
   $("#mas").onclick = () => menu(null, [
+    ...(cs.length ? [
+      { icono: "qr", texto: "Mostrar código QR", nota: "Los músicos lo escanean y reciben la lista al instante", accion: async () => dialogoQR("QR de «" + l.nombre + "»", enlaceWeb(await codificar(paqueteLista(l, cs, true)))) },
+      { icono: "cantada", texto: "Marcar como cantada hoy", nota: "Anota sus canciones en el historial", accion: () => { marcarCantadas(cs.map(c => c.uuid)); aviso(`Anotadas en el historial: ${cs.length} canciones`); } },
+    ] : []),
     { icono: "editar", texto: "Cambiar nombre o fecha", accion: () => {
       abrirDialogo(`<h3>Editar lista</h3><div class="form" style="padding:0">
         <div class="campo"><label>Nombre</label><input id="lNombre" value="${esc(l.nombre)}"></div>
@@ -875,8 +1130,42 @@ function pintarArmador(l) {
   $("#aConteo").textContent = `${r.length} canciones · ${numCanciones(l)} en la lista · toca para agregar o quitar`;
   const ul = $("#aLista");
   ul.innerHTML = r.length
-    ? filasHTML(r, c => l.canciones.includes(c.uuid) ? ico("check", "en-lista") : ico("mas", "agregar"))
+    ? filasHTML(r, c => l.canciones.includes(c.uuid) ? ico("check", "en-lista") : ico("mas", "agregar"), true)
     : `<li class="vacio">${ico("buscar")}<p>No se encontraron canciones.<br>Toca la X para borrar la clasificación.</p></li>`;
+}
+
+// ---------- Pantalla: Historial ----------
+let pestanaHistorial = 0;
+/** Recientes (por día, últimos 3 meses), más cantadas y olvidadas (no cantadas en 6 meses). Igual que en Android. */
+function pantallaHistorial() {
+  const con = Object.entries(historial).map(([u, f]) => [porUuid(u), f]).filter(([c, f]) => c && f.length);
+  const fila = (c, texto) => `<div class="item-lista" data-ir="#/c/${encodeURIComponent(c.uuid)}">
+    <div class="insignia">${esc((c.tono || "?").replace(" menor", "m"))}</div>
+    <div class="info"><div class="titulo">${esc(c.titulo)}</div><div class="sub">${esc(texto)}</div></div></div>`;
+  let cuerpo = "";
+  if (pestanaHistorial === 0) {
+    const porDia = new Map();
+    for (const [c, f] of con) for (const d of f) if (diasDesde(d) <= 90) { if (!porDia.has(d)) porDia.set(d, []); porDia.get(d).push(c); }
+    cuerpo = [...porDia.keys()].sort().reverse().map(d => `<div class="dia-historial">${esc(fechaLarga(d))} · ${esc(haceCuanto(d))}</div>`
+      + porDia.get(d).sort((a, b) => a.titulo.localeCompare(b.titulo, "es")).map(c => fila(c, [c.tono, c.ritmo].filter(Boolean).join(" · "))).join("")).join("");
+  } else if (pestanaHistorial === 1) {
+    cuerpo = con.sort((a, b) => b[1].length - a[1].length || ultimaVez(b[0].uuid).localeCompare(ultimaVez(a[0].uuid)))
+      .slice(0, 50).map(([c]) => fila(c, resumenHistorial(c.uuid))).join("");
+  } else {
+    cuerpo = con.filter(([c]) => diasDesde(ultimaVez(c.uuid)) >= DIAS_OLVIDADA)
+      .sort((a, b) => ultimaVez(a[0].uuid).localeCompare(ultimaVez(b[0].uuid)))
+      .map(([c]) => fila(c, "La última vez: " + haceCuanto(ultimaVez(c.uuid)))).join("");
+  }
+  const nota = ["Lo que se cantó en los últimos 3 meses.", "Las canciones que más se han cantado.",
+    "Se cantaron alguna vez, pero no en los últimos 6 meses. Buenas para rescatar."][pestanaHistorial];
+  app.innerHTML = barra("Historial", botonAtras("#/listas")) + `<main class="pagina">
+    <div class="caja segmentos">${["Recientes", "Más cantadas", "Olvidadas"].map((n, i) => `<button data-ph="${i}" class="${pestanaHistorial === i ? "on" : ""}">${n}</button>`).join("")}</div>
+    <div class="conteo">${nota}</div>
+    ${cuerpo || `<div class="vacio">${ico("reloj")}<p>${Object.keys(historial).length
+      ? "No hay canciones en esta sección."
+      : "Aún no hay historial. Se llena solo cuando proyectas canciones, o cuando marcas una lista o una canción como cantada hoy."}</p></div>`}
+  </main>`;
+  $$("[data-ph]").forEach(b => b.onclick = () => { pestanaHistorial = +b.dataset.ph; pantallaHistorial(); });
 }
 
 // ---------- Pantalla: Proyectar ----------
@@ -885,48 +1174,170 @@ async function mantenerPantalla() { try { wakeLock = await navigator.wakeLock?.r
 function terminarProyeccion() {
   wakeLock?.release?.().catch(() => {}); wakeLock = null;
   if (teclasProyeccion) { document.removeEventListener("keydown", teclasProyeccion); teclasProyeccion = null; }
+  if (finProyeccion) { const f = finProyeccion; finProyeccion = null; f(); }
 }
+
+/*
+ * Ventana del público (computador con proyector): una segunda ventana muestra solo la letra y la ventana principal
+ * queda como control, con la estrofa actual y la siguiente, solo para quien maneja. Se comunican con BroadcastChannel.
+ */
+const canalProy = "BroadcastChannel" in window ? new BroadcastChannel("corario-proyeccion") : null;
+let finProyeccion = null, alResponderPublico = null, mensajePublico = null, alPerderPublico = null, alTeclaPublico = null, ultimoLatido = 0;
+canalProy?.addEventListener("message", e => {
+  const m = e.data || {};
+  if (rutaActual === "/pantalla") { if (mensajePublico) mensajePublico(m); return; }
+  if (m.tipo === "aqui" || m.tipo === "latido") ultimoLatido = Date.now();
+  if (m.tipo === "aqui" && alResponderPublico) alResponderPublico();
+  else if (m.tipo === "adios" && alPerderPublico) alPerderPublico();
+  else if (m.tipo === "tecla" && alTeclaPublico) alTeclaPublico(m.key);
+});
+const puedeVentanaPublico = () => !!canalProy && !esIOS;
 
 function pantallaProyectar(tipo, id) {
   let cs = [];
   if (tipo === "c") cs = [porUuid(id)].filter(Boolean);
   else { const l = listas.find(x => String(x.id) === String(id)); if (l) cs = cancionesDe(l); }
-  const diapos = cs.flatMap(c => { const e = estrofas(c.letra); return e.map((t, i) => ({ titulo: c.titulo, parte: i + 1, total: e.length, texto: t })); });
+  const diapos = cs.flatMap(c => { const e = estrofas(c.letra); return e.map((t, i) => ({ uuid: c.uuid, titulo: c.titulo, parte: i + 1, total: e.length, texto: t })); });
   if (!diapos.length) { atras(); return; }
   const est = ESTILOS[pref.proyeccion] || ESTILOS[0], fu = FUENTES[pref.fuente] || FUENTES[0];
-  let i = 0;
-  app.innerHTML = `<div class="proyeccion" style="background:${est.f};color:${est.t}">
-    <div class="cabeza" id="pCab"></div>
-    <div class="texto" id="pTxt" style="font-family:${fu.familia};font-weight:${fu.peso};font-style:${pref.cursiva ? "italic" : "normal"}"></div>
-    <div class="zona" style="left:0" id="pIzq"></div><div class="zona" style="right:0" id="pDer"></div>
-    <div class="controles"><button id="pMenos">A−</button><button id="pMas">A+</button><button id="pSalir" aria-label="Salir">${ico("cerrar")}</button></div>
-  </div>`;
-  const pintar = () => {
-    const d = diapos[i];
-    $("#pCab").textContent = `${d.titulo}  ·  ${d.parte}/${d.total}`;
-    const t = $("#pTxt"); t.textContent = d.texto; t.style.fontSize = pref.tamProyeccion + "px";
+  let i = 0, negro = false, control = false;
+
+  const dibujar = () => {
+    if (control) {
+      app.innerHTML = `<div class="control-director">
+        <div class="cd-barra"><b>Proyectando en la ventana del público</b>
+          <button class="mini" id="pMenos" aria-label="Reducir letra">A−</button><button class="mini" id="pMas" aria-label="Aumentar letra">A+</button>
+          <button class="icono" id="pSalir" aria-label="Salir">${ico("cerrar")}</button></div>
+        <small id="cdPos"></small>
+        <div class="cd-actual" id="cdActual"></div>
+        <small>SIGUIENTE</small>
+        <div class="cd-siguiente" id="cdSig"></div>
+        <div class="cd-botones"><button class="boton tonal" id="cdAnt">${ico("izq")}Anterior</button>
+          <button class="boton negro" id="cdNegro"></button>
+          <button class="boton" id="cdSigBtn">Siguiente${ico("der")}</button></div>
+        <p class="cd-ayuda">Teclas: ▶ / Av Pág / espacio avanzan · ◀ / Re Pág vuelven · B pone la pantalla negra.</p>
+      </div>`;
+      $("#cdAnt").onclick = () => mover(-1);
+      $("#cdSigBtn").onclick = () => mover(1);
+      $("#cdNegro").onclick = alternarNegro;
+    } else {
+      app.innerHTML = `<div class="proyeccion" style="background:${est.f};color:${est.t}">
+        <div class="cabeza" id="pCab"></div>
+        <div class="texto" id="pTxt" style="font-family:${fu.familia};font-weight:${fu.peso};font-style:${pref.cursiva ? "italic" : "normal"}"></div>
+        <div class="zona" style="left:0" id="pIzq"></div><div class="zona" style="right:0" id="pDer"></div>
+        <div class="controles"><button id="pNegro" aria-label="Pantalla negra">${ico("ojoTachado")}</button>
+          ${puedeVentanaPublico() ? `<button id="pVentana" aria-label="Abrir la ventana del público para el proyector">${ico("pantalla")}</button>` : ""}
+          <button id="pMenos">A−</button><button id="pMas">A+</button><button id="pSalir" aria-label="Salir">${ico("cerrar")}</button></div>
+      </div>`;
+      $("#pIzq").onclick = () => mover(-1);
+      $("#pDer").onclick = () => mover(1);
+      $("#pTxt").onclick = () => mover(1);
+      $("#pNegro").onclick = e => { e.stopPropagation(); alternarNegro(); };
+      const caja = $(".proyeccion");
+      // Con la pantalla negra, cualquier toque vuelve a mostrar la letra.
+      caja.addEventListener("click", () => { if (negro) { negro = false; pintar(); } });
+      if ($("#pVentana")) $("#pVentana").onclick = () => {
+        const w = window.open(location.pathname + "#/pantalla", "corario-publico", "popup,width=960,height=540");
+        if (!w) aviso("El navegador bloqueó la ventana. Permite las ventanas emergentes para Corario.");
+      };
+      // Deslizar con el dedo
+      let x0 = null;
+      caja.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+      caja.addEventListener("touchend", e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 60) mover(dx < 0 ? 1 : -1); x0 = null; });
+    }
+    $("#pMenos").onclick = e => { e.stopPropagation(); tam(-3); };
+    $("#pMas").onclick = e => { e.stopPropagation(); tam(3); };
+    $("#pSalir").onclick = e => { e.stopPropagation(); atras(); };
+    pintar();
   };
-  const mover = n => { i = Math.min(diapos.length - 1, Math.max(0, i + n)); pintar(); };
-  $("#pIzq").onclick = () => mover(-1);
-  $("#pDer").onclick = () => mover(1);
-  $("#pTxt").onclick = () => mover(1);
+
+  const pintar = () => {
+    const d = diapos[i], sig = diapos[i + 1];
+    marcarCantadas([d.uuid]);   // historial: cada canción que se muestra queda anotada como cantada hoy
+    const cabeza = `${d.titulo}  ·  ${d.parte}/${d.total}`;
+    if (control) {
+      canalProy.postMessage({ tipo: "diapo", cabeza, texto: d.texto, negro, f: est.f, t: est.t, familia: fu.familia, peso: fu.peso, cursiva: pref.cursiva, tam: pref.tamProyeccion });
+      $("#cdPos").textContent = `EN PANTALLA · ${i + 1} de ${diapos.length}`;
+      $("#cdActual").innerHTML = negro ? `<b>Pantalla negra: el público no ve la letra.</b>` : `<span class="cd-titulo">${esc(cabeza)}</span>${esc(d.texto)}`;
+      $("#cdSig").innerHTML = !sig ? `<span class="cd-titulo">Fin. No hay más estrofas.</span>`
+        : `<span class="cd-titulo ${sig.uuid !== d.uuid ? "nueva" : ""}">${sig.uuid !== d.uuid ? "Nueva canción: " : ""}${esc(sig.titulo)} · ${sig.parte}/${sig.total}</span>${esc(sig.texto)}`;
+      $("#cdNegro").innerHTML = negro ? "Mostrar" : ico("ojoTachado") + "Negro";
+      $("#cdAnt").disabled = i === 0 && !negro;
+      $("#cdSigBtn").disabled = i === diapos.length - 1 && !negro;
+    } else {
+      $(".proyeccion").classList.toggle("negro", negro);
+      $("#pCab").textContent = cabeza;
+      const t = $("#pTxt"); t.textContent = d.texto; t.style.fontSize = pref.tamProyeccion + "px";
+    }
+  };
+  // Con la pantalla negra, el primer avance solo vuelve a mostrar la letra.
+  const mover = n => { if (negro) { negro = false; pintar(); return; } i = Math.min(diapos.length - 1, Math.max(0, i + n)); pintar(); };
+  const alternarNegro = () => { negro = !negro; pintar(); };
   const tam = d => { pref.tamProyeccion = Math.min(90, Math.max(18, pref.tamProyeccion + d)); guardarPref(); pintar(); };
-  $("#pMenos").onclick = () => tam(-3);
-  $("#pMas").onclick = () => tam(3);
-  $("#pSalir").onclick = () => atras();
+
+  // Control remoto, teclado o control de presentación (clicker).
   teclasProyeccion = e => {
-    if (["ArrowRight", "ArrowDown", " ", "PageDown"].includes(e.key)) { e.preventDefault(); mover(1); }
+    if (["ArrowRight", "ArrowDown", " ", "PageDown", "Enter"].includes(e.key)) { e.preventDefault(); mover(1); }
     else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); mover(-1); }
+    else if (["b", "B", "."].includes(e.key)) { e.preventDefault(); alternarNegro(); }
     else if (e.key === "Escape") atras();
   };
   document.addEventListener("keydown", teclasProyeccion);
-  // Deslizar con el dedo
-  let x0 = null;
-  const caja = $(".proyeccion");
-  caja.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
-  caja.addEventListener("touchend", e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 60) mover(dx < 0 ? 1 : -1); x0 = null; });
+  // Si hay una ventana del público abierta (o se abre ahora), esta ventana pasa a ser el control.
+  alResponderPublico = () => { if (!control) { control = true; dibujar(); } else pintar(); };
+  alPerderPublico = () => { if (control) { control = false; dibujar(); } };
+  // Las teclas oprimidas en la ventana del público (por ejemplo, con el control remoto) también funcionan.
+  alTeclaPublico = key => teclasProyeccion?.({ key, preventDefault() {} });
+  // Si la ventana del público se cierra (deja de dar señales), esta ventana vuelve a proyectar sola.
+  const vigilante = setInterval(() => { if (control && Date.now() - ultimoLatido > 6000) alPerderPublico?.(); }, 2000);
+  finProyeccion = () => {
+    clearInterval(vigilante);
+    alResponderPublico = alPerderPublico = alTeclaPublico = null;
+    if (control) canalProy.postMessage({ tipo: "fin" });
+  };
+  canalProy?.postMessage({ tipo: "hola" });
   mantenerPantalla();
-  pintar();
+  dibujar();
+}
+
+/** Ventana del público: solo la letra, en pantalla completa en el proyector. La maneja la ventana principal. */
+function pantallaPublico() {
+  if (!canalProy) { location.replace("#/"); return; }
+  document.title = "Corario Abel · Pantalla del público";
+  app.innerHTML = `<div class="proyeccion publico" id="pub">
+    <div class="cabeza" id="pCab"></div><div class="texto" id="pTxt"></div>
+    <div class="espera" id="pEspera"><b>Corario Abel</b>
+      <span>Esta es la pantalla del público. Arrástrala al proyector y haz clic aquí para verla en pantalla completa.</span>
+      <span>Luego, en la ventana principal, proyecta una canción o una lista: esa ventana queda como control.</span></div>
+  </div>`;
+  const pub = $("#pub");
+  pub.onclick = () => { document.documentElement.requestFullscreen?.().catch(() => {}); };
+  const esperar = () => { pub.classList.remove("negro"); pub.style.background = "#000"; $("#pEspera").hidden = false; $("#pCab").textContent = ""; $("#pTxt").textContent = ""; };
+  mensajePublico = m => {
+    if (m.tipo === "hola") canalProy.postMessage({ tipo: "aqui" });
+    else if (m.tipo === "fin") esperar();
+    else if (m.tipo === "diapo") {
+      $("#pEspera").hidden = true;
+      pub.classList.toggle("negro", !!m.negro);
+      pub.style.background = m.f; pub.style.color = m.t;
+      $("#pCab").textContent = m.cabeza;
+      const t = $("#pTxt");
+      t.textContent = m.texto;
+      Object.assign(t.style, { fontFamily: m.familia, fontWeight: m.peso, fontStyle: m.cursiva ? "italic" : "normal" });
+      // La letra crece con el tamaño de la ventana (el tamaño elegido está pensado para un teléfono).
+      t.style.fontSize = Math.round(m.tam * Math.max(1, innerWidth / 700)) + "px";
+    }
+  };
+  esperar();
+  canalProy.postMessage({ tipo: "aqui" });
+  addEventListener("pagehide", () => canalProy.postMessage({ tipo: "adios" }));
+  setInterval(() => { if (rutaActual === "/pantalla") canalProy.postMessage({ tipo: "latido" }); }, 2000);
+  document.addEventListener("keydown", e => {
+    if (rutaActual !== "/pantalla" || e.key === "Escape") return;
+    if (["ArrowRight", "ArrowDown", " ", "PageDown", "Enter", "ArrowLeft", "ArrowUp", "PageUp", "b", "B", "."].includes(e.key)) {
+      e.preventDefault(); canalProy.postMessage({ tipo: "tecla", key: e.key });
+    }
+  });
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && rutaActual.startsWith("/proyectar")) mantenerPantalla(); });
 
@@ -935,6 +1346,7 @@ async function pantallaImportar(d) {
   app.innerHTML = barra("Importar canciones", botonAtras()) + `<main class="pagina">
     <div class="tarjeta"><h3>Pega aquí el mensaje que recibiste</h3>
       <p>Copia el mensaje completo de WhatsApp (el que trae el código CORARIO1) y pégalo aquí. Corario encuentra el código solo.</p>
+      <p>¿Te muestran un código QR? Ábrelo con la cámara del ${esIOS ? "iPhone" : "teléfono"}.</p>
       <textarea id="iTexto" style="width:100%;min-height:130px;border:1px solid var(--borde);border-radius:12px;padding:12px;background:var(--fondo);font-size:16px" placeholder="CORARIO1:…">${d ? "CORARIO1:" + esc(d) : ""}</textarea>
       <div class="acciones"><button class="boton tonal" id="iPegar">${ico("copiar")}Pegar</button><button class="boton" id="iLeer">Leer canciones</button></div>
     </div><div id="iPrevia"></div></main>`;
@@ -947,33 +1359,55 @@ async function pantallaImportar(d) {
     const p = await decodificar($("#iTexto").value);
     if (!p) { aviso("No se encontró un código de Corario en el texto"); return; }
     const titulos = new Map(canciones.map(c => [paraBuscar(c.titulo), c]));
-    const filas = p.c.map(x => ({ x, dup: (x.u && porUuid(x.u)) || titulos.get(paraBuscar(x.t)) || null }));
-    $("#iPrevia").innerHTML = `<div class="conteo">${p.lista ? `Lista «${esc(p.lista)}» · ` : ""}${filas.length} canción${filas.length > 1 ? "es" : ""}</div>
-      ${filas.map((f, i) => `<label class="item-lista"><input type="checkbox" class="check" data-i="${i}" ${f.dup ? "" : "checked"}>
-        <div class="info"><div class="titulo">${esc(f.x.t)}</div><div class="sub">${esc([f.x.o, f.x.r].filter(Boolean).join(" · "))}${f.dup ? " · ya la tienes" : ""}</div></div></label>`).join("")}
+    // faltante: vino sin letra (QR de una lista: solo el nombre) y no está en este teléfono.
+    const filas = p.c.map(x => {
+      const dup = (x.u && porUuid(x.u)) || titulos.get(paraBuscar(x.t)) || null;
+      return { x, dup, faltante: !dup && !(x.l || "").trim() };
+    });
+    const faltantes = filas.filter(f => f.faltante).length;
+    // Abierto desde la cámara del iPhone en Safari, pero Corario está instalado aparte en la pantalla de inicio.
+    const enSafari = esIOS && !instalada();
+    $("#iPrevia").innerHTML = `${enSafari ? `<div class="tarjeta aviso-safari"><b>¿Tienes Corario en la pantalla de inicio?</b>
+        <p>Safari y la app instalada guardan las canciones por separado. Toca <b>Copiar código</b>, abre Corario desde su ícono y pégalo en Importar.</p>
+        <button class="boton tonal" id="iCopiarCodigo">${ico("copiar")}Copiar código</button></div>` : ""}
+      <div class="conteo">${p.lista ? `Lista «${esc(p.lista)}» · ` : ""}${filas.length} canción${filas.length > 1 ? "es" : ""}</div>
+      ${filas.map((f, i) => `<label class="item-lista ${f.faltante ? "faltante" : ""}"><input type="checkbox" class="check" data-i="${i}" ${f.dup || f.faltante ? "" : "checked"} ${f.faltante ? "disabled" : ""}>
+        <div class="info"><div class="titulo">${esc(f.x.t)}</div><div class="sub">${f.faltante ? "No la tienes: pide que te la compartan por WhatsApp"
+          : esc([f.x.o, f.x.r].filter(Boolean).join(" · ")) + (f.dup ? " · ya la tienes" : "")}</div></div></label>`).join("")}
       ${p.lista ? `<label class="item-lista"><input type="checkbox" class="check" id="iLista" checked><div class="info">Crear la lista «${esc(p.lista)}»</div></label>` : ""}
       <div class="caja"><button class="boton ancho" id="iImportar">Agregar a mi biblioteca</button></div>`;
+    if ($("#iCopiarCodigo")) $("#iCopiarCodigo").onclick = async () => {
+      const m = /(?:CORARIO1:|importar\?d=|[?&]d=)([A-Za-z0-9_-]+)/.exec($("#iTexto").value);
+      if (m) { await copiar("CORARIO1:" + m[1]); aviso("Código copiado. Ábrelo en Corario › Importar"); }
+    };
     $("#iImportar").onclick = () => {
-      const uuidsLista = [];
+      const uuidsLista = [], enEsteTelefono = new Map();
       let n = 0;
       filas.forEach((f, i) => {
         const marcada = $(`[data-i="${i}"]`).checked;
-        if (!marcada) { if (f.dup) uuidsLista.push(f.dup.uuid); return; }
-        const x = f.x;
-        const c = {
-          uuid: x.u && !porUuid(x.u) ? x.u : nuevoUuid(), titulo: x.t, numero: x.n ?? null, autor: x.a ?? null, etiqueta: x.e ?? null,
-          tipo: x.y ?? null, tono: x.o || "", ritmo: x.r ?? null, temas: x.m || "", letra: x.l, link: x.k ?? null,
-          origen: "importada", favorita: false, actualizado: Date.now(),
-        };
-        canciones.push(c); indexar(c); uuidsLista.push(c.uuid); n++;
+        let local = null;
+        if (marcada && !f.faltante) {
+          const x = f.x;
+          const c = {
+            uuid: x.u && !porUuid(x.u) ? x.u : nuevoUuid(), titulo: x.t, numero: x.n ?? null, autor: x.a ?? null, etiqueta: x.e ?? null,
+            tipo: x.y ?? null, tono: x.o || "", ritmo: x.r ?? null, temas: x.m || "", letra: x.l, link: x.k ?? null,
+            origen: "importada", favorita: false, actualizado: Date.now(),
+          };
+          canciones.push(c); indexar(c); n++; local = c.uuid;
+        } else if (f.dup) local = f.dup.uuid;
+        if (local) { uuidsLista.push(local); if (f.x.u) enEsteTelefono.set(f.x.u, local); }
       });
       guardarCanciones();
-      if (p.lista && $("#iLista")?.checked) {
-        listas.unshift({ id: Date.now(), nombre: p.lista, fecha: p.fecha || "", canciones: uuidsLista, creada: Date.now() });
+      // Con el orden que trae el código se conservan también las indicaciones (igual que en Android).
+      const entradas = Array.isArray(p.i) ? p.i.map(e => esNota(e) ? e : enEsteTelefono.get(e)).filter(Boolean) : uuidsLista;
+      const crearLista = p.lista && $("#iLista")?.checked && entradas.some(e => !esNota(e));
+      if (crearLista) {
+        listas.unshift({ id: Date.now(), nombre: p.lista, fecha: p.fecha || "", canciones: entradas, creada: Date.now() });
         guardarListas();
       }
-      aviso(n ? `${n} canción${n > 1 ? "es" : ""} agregada${n > 1 ? "s" : ""}` : "No se agregó ninguna canción");
-      location.replace(p.lista && $("#iLista")?.checked ? "#/listas" : "#/");
+      aviso((crearLista ? `Lista «${p.lista}» creada. ` : "") + (n ? `${n} canción${n > 1 ? "es" : ""} nueva${n > 1 ? "s" : ""}` : "Ninguna canción nueva")
+        + (faltantes ? `. ${faltantes} no las tienes: pídelas por WhatsApp` : ""));
+      location.replace(crearLista ? "#/listas" : "#/");
     };
   };
   if (d) leer();
@@ -1021,6 +1455,7 @@ async function exportarRespaldo() {
     })),
     favoritas: canciones.filter(c => c.favorita).map(c => c.uuid),
     listas: listas.map(l => ({ nombre: l.nombre, fecha: l.fecha, canciones: l.canciones.join(","), creada: l.creada })),
+    historial,
   };
   const nombre = "corario-respaldo-" + new Date().toISOString().slice(0, 10) + ".json";
   const archivo = new File([JSON.stringify(r)], nombre, { type: "application/json" });
@@ -1065,6 +1500,7 @@ function restaurar(texto) {
     else if (c.actualizado > (local.actualizado || 0)) { Object.assign(local, c, { favorita: local.favorita || c.favorita }); indexar(local); actualizadas++; }
   }
   canciones.forEach(c => { if (favs.has(c.uuid)) c.favorita = true; });
+  mezclarHistorial(r.historial);
   const existentes = new Set(listas.map(l => l.nombre + "|" + l.creada));
   let listasNuevas = 0;
   for (const l of r.listas || []) {
@@ -1165,7 +1601,8 @@ const AYUDA = [
     "La estrella la marca como favorita. A− y A+ cambian el tamaño de la letra.",
     "Si tiene link, el botón «Escuchar / ver» la abre en YouTube, Spotify o donde esté. Si no, «Buscar en YouTube» la busca por el título.",
     "El ícono de compartir la envía por WhatsApp u otra app.",
-    "En el menú ⋮ puedes agregarla a una lista, copiar la letra o borrarla.",
+    "En el menú ⋮ puedes agregarla a una lista, mostrar su código QR, copiar la letra o borrarla.",
+    "Debajo de los datos ves cuántas veces se ha cantado y cuándo fue la última vez; «Cantada hoy» la anota en el historial.",
   ]],
   ["Agregar y editar canciones", [
     "Toca + en el listado para crear una canción, o el lápiz dentro de una canción para editarla.",
@@ -1183,25 +1620,53 @@ const AYUDA = [
     "El lápiz de arriba agrega una indicación para el grupo (ej. «Ofrenda», «Repetir el coro»). Tócala para editarla y quítala con la X.",
     "Con las flechas cambias el orden y con la X quitas una canción o indicación de la lista (la canción no se borra de tu biblioteca).",
     "El botón de compartir envía la lista al grupo de alabanza por WhatsApp, con sus indicaciones.",
+    "En ⋮ › Mostrar código QR aparece un código que los músicos escanean para recibir la lista al instante, sin WhatsApp. Puedes mostrarlo en el teléfono o en la pantalla del proyector.",
+    "En ⋮ › Marcar como cantada hoy, las canciones de la lista quedan anotadas en el historial.",
+    "En el armador, debajo de cada canción, verás cuándo se cantó por última vez, para no repetir siempre las mismas.",
+  ]],
+  ["Recibir una lista con código QR", [
+    "Abre la cámara del iPhone y apunta al código QR que te muestran. Toca el aviso que aparece: se abre Corario con las canciones.",
+    "Toca «Agregar a mi biblioteca»: se crea la lista con sus indicaciones, en el mismo orden.",
+    "Si tienes Corario instalado en la pantalla de inicio y el código se abrió en Safari, toca allí «Copiar código», abre Corario desde su ícono y pégalo en Importar.",
+    "El QR trae solo el nombre de las canciones del Corario, porque todos las tienen. Las canciones propias de quien comparte sí vienen completas.",
+    "Si alguna canción no la tienes, aparece en rojo: pide que te la compartan por WhatsApp.",
+    "En Android se escanea desde Corario: pestaña Listas › ícono de QR.",
+  ]],
+  ["Historial de canciones cantadas", [
+    "Corario anota solo cada canción que proyectas, con la fecha.",
+    "Si no usas proyector, en una lista toca ⋮ › Marcar como cantada hoy, o dentro de una canción toca «Cantada hoy».",
+    "Dentro de cada canción ves cuántas veces se ha cantado y cuándo fue la última vez. Si la marcaste por error, toca «Quitar la de hoy».",
+    "En la pestaña Listas, el ícono del reloj abre el Historial con tres secciones:",
+    "Recientes: lo que se cantó en los últimos 3 meses, día por día.",
+    "Más cantadas: las que más se repiten.",
+    "Olvidadas: las que se cantaron alguna vez pero no en los últimos 6 meses. Buenas para rescatar coros.",
+    "El historial se guarda también en el respaldo.",
   ]],
   ["Proyectar", [
     "Toca Proyectar en una canción, o el botón de proyección en una lista para pasar por todas sus canciones.",
     "Se muestra una estrofa a la vez en pantalla completa.",
     "Toca la parte derecha para avanzar y la izquierda para volver, o desliza el dedo.",
-    "Abajo a la derecha cambias el tamaño de la letra y sales con la X.",
+    "Abajo a la derecha están: el ojo tachado (pantalla negra), el tamaño de la letra y la X para salir.",
+    "Pantalla negra: deja la pantalla en negro durante la oración o la predicación. Toca la pantalla para volver a mostrar la letra.",
+    "Control remoto o teclado Bluetooth: ▶, ▼, Av Pág, espacio o Enter avanzan; ◀, ▲ o Re Pág vuelven; la tecla B o el punto ponen la pantalla negra. Funciona con los controles de presentación (clickers).",
     "Para verla en un televisor, usa Duplicar pantalla (AirPlay) desde el Centro de control del iPhone.",
+    "En un computador con proyector: al proyectar, toca el ícono de pantalla para abrir la ventana del público. Arrástrala al proyector y haz clic en ella para verla en pantalla completa.",
+    "La ventana principal queda como control: muestra la estrofa actual, la siguiente (solo para ti) y botones grandes de Anterior, Negro y Siguiente. La ventana del público se puede dejar abierta todo el servicio.",
     "Los colores, el tipo de letra y la cursiva se cambian en Ajustes › Presentación al proyectar.",
   ]],
   ["Compartir e intercambiar", [
     "Toca el ícono de compartir en una canción o en una lista y elige: WhatsApp, Otra app o Solo la letra, sin código.",
     "El mensaje trae la letra y, al final, un código que empieza con CORARIO1.",
     "Quien lo recibe copia el mensaje completo, abre Corario y toca Importar (la flecha hacia abajo, arriba en Canciones).",
+    "También puedes mostrar un código QR: en una canción, ⋮ › Código QR; en una lista, ⋮ › Mostrar código QR.",
     "Funciona entre iPhone y Android: los códigos son los mismos en las dos versiones.",
   ]],
   ["Respaldo", [
     "En la pestaña Respaldo toca Exportar para guardar tus canciones propias, favoritas y listas en un archivo.",
     "Guárdalo en Archivos o iCloud, o envíatelo por WhatsApp para no perderlo.",
     "En un teléfono nuevo, instala Corario y toca Restaurar para cargar el archivo. No se borra nada de lo que ya hay.",
+    "Corario te lo recuerda: si tienes canciones propias, favoritas o listas y hace 30 días no guardas una copia (o nunca la has guardado), al abrir la app aparece un aviso. «Más tarde» lo pospone una semana.",
+    "El respaldo guarda también el historial de canciones cantadas.",
   ]],
   ["Base del grupo", [
     "El administrador de Corario envía al grupo de WhatsApp un archivo llamado corario-base-(fecha).json con las canciones nuevas y corregidas.",
@@ -1293,6 +1758,7 @@ async function iniciar() {
   aplicarTema();
   canciones = leerJSON(K.canc, []);
   listas = leerJSON(K.listas, []);
+  historial = leerJSON(K.hist, {});
   try {
     if (!canciones.length || (+localStorage.getItem(K.cat) || 0) < VERSION_CATALOGO) await actualizarCatalogo();
   } catch {
@@ -1305,8 +1771,33 @@ async function iniciar() {
   if (d) { history.replaceState(null, "", location.pathname + "#/importar?d=" + d); }
   window.addEventListener("hashchange", render);
   render();
-  bienvenida();
+  // La ventana del público (proyector) no muestra avisos.
+  if (rutaActual !== "/pantalla") {
+    if (!pref.bienvenida) bienvenida();
+    else if (!rutaActual.startsWith("/importar")) recordarRespaldo();
+  }
   activarActualizaciones();
+}
+
+/**
+ * Recordatorio de respaldo (igual que en Android): si hay canciones propias, favoritas o listas y nunca se ha
+ * guardado una copia (7 días después del primer uso) o hace 30 días de la última. «Más tarde» lo pospone una semana.
+ */
+function recordarRespaldo() {
+  const ahora = Date.now(), dia = 864e5;
+  if (!+localStorage.getItem(K.primerUso)) localStorage.setItem(K.primerUso, String(ahora));
+  if (ahora < (+localStorage.getItem(K.recordar) || 0)) return;
+  if (!(listas.length || canciones.some(c => esMia(c) || c.favorita))) return;
+  const ultimo = +localStorage.getItem(K.resp) || 0;
+  const dias = Math.floor((ahora - (ultimo || +localStorage.getItem(K.primerUso))) / dia);
+  if (ultimo ? dias < 30 : dias < 7) return;
+  const posponer = () => localStorage.setItem(K.recordar, String(Date.now() + 7 * dia));
+  abrirDialogo(`<h3>Guarda una copia de tus canciones</h3>
+    <p>${ultimo ? `Hace ${dias} días no guardas una copia` : "Aún no has guardado una copia"} de tus canciones, favoritas y listas.</p>
+    <p>Si cambias o pierdes el teléfono, con el respaldo las recuperas. Guarda el archivo en Archivos o iCloud, o envíatelo por WhatsApp.</p>
+    <div class="pie"><button class="boton borde" id="rLuego">Más tarde</button><button class="boton" id="rAhora">Guardar ahora</button></div>`, posponer);
+  $("#rLuego").onclick = cerrarDialogo;
+  $("#rAhora").onclick = () => { cerrarDialogo(); ir("#/respaldo"); exportarRespaldo(); };
 }
 
 /**
@@ -1317,7 +1808,7 @@ let actualizacionPendiente = false;
 function activarActualizaciones() {
   if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
   const habiaVersion = !!navigator.serviceWorker.controller;
-  const ocupado = () => /^\/(editar|proyectar)/.test(rutaActual) || !$("#dialogo").hidden;
+  const ocupado = () => /^\/(editar|proyectar|pantalla)/.test(rutaActual) || !$("#dialogo").hidden;
   const aplicar = () => { aviso("Actualizando Corario Abel…"); setTimeout(() => location.reload(), 600); };
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!habiaVersion || actualizacionPendiente) return;   // primera instalación: no hace falta recargar

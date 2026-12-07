@@ -226,6 +226,47 @@ svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .proyeccion .controles { position: absolute; right: 12px; bottom: calc(var(--abajo) + 12px); display: flex; gap: 6px; opacity: .7; }
 .proyeccion .controles button { width: 44px; height: 44px; border-radius: 50%; background: rgba(128,128,128,.25); color: inherit; font-weight: 700; display: grid; place-items: center; }
 .proyeccion .zona { position: absolute; top: 0; bottom: 0; width: 35%; }
+.proyeccion .controles button svg { width: 22px; height: 22px; fill: currentColor; }
+/* Pantalla negra: no se ve nada (ni la letra ni los botones); un toque la quita. */
+.proyeccion.negro { background: #000 !important; }
+.proyeccion.negro .texto, .proyeccion.negro .cabeza, .proyeccion.negro .controles { visibility: hidden; }
+/* Ventana del público (proyector desde un computador) */
+.proyeccion.publico { cursor: none; }
+.proyeccion.publico .texto { padding: 6vh 5vw; }
+.proyeccion.publico .cabeza { font-size: max(14px, 1.4vw); }
+.proyeccion .espera { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; color: #bbb; padding: 24px; max-width: 640px; cursor: pointer; }
+.proyeccion .espera b { font-size: 34px; color: #fff; }
+.proyeccion .espera[hidden] { display: none; }
+/* Control de quien proyecta: estrofa actual, la siguiente y botones grandes */
+.control-director { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 8px; background: var(--fondo); color: var(--texto);
+  padding: calc(var(--arriba) + 10px) 14px calc(var(--abajo) + 12px); }
+.control-director small { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--tenue); }
+.cd-barra { display: flex; align-items: center; gap: 6px; }
+.cd-barra b { flex: 1; color: var(--primario); font-size: 15px; }
+.cd-actual, .cd-siguiente { border-radius: 14px; padding: 14px; overflow: auto; white-space: pre-line; line-height: 1.35; }
+.cd-actual { flex: 1.3; background: var(--contenedor); color: var(--sobre-contenedor); font-size: 22px; }
+.cd-siguiente { flex: 1; background: var(--sup3); color: var(--tenue); font-size: 18px; }
+.cd-titulo { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; opacity: .85; }
+.cd-titulo.nueva { color: var(--dorado); opacity: 1; }
+.cd-botones { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.cd-botones .boton { justify-content: center; padding: 16px 6px; font-size: 16px; min-width: 0; gap: 4px; }
+@media (max-width: 420px) { .cd-botones .boton { font-size: 14px; padding: 14px 2px; } .cd-botones .boton svg { display: none; } }
+.cd-botones .boton:disabled { opacity: .4; }
+.boton.negro { background: #000; color: #fff; }
+.cd-ayuda { font-size: 12px; color: var(--tenue); text-align: center; margin: 0; }
+/* Código QR */
+.caja-qr { background: #fff; border-radius: 12px; padding: 8px; margin: 8px auto; max-width: 360px; }
+.caja-qr svg { display: block; width: 100%; height: auto; }
+/* Historial */
+.historial-cancion { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dorado); margin: 8px 0 2px; }
+.historial-cancion svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.historial-cancion span { flex: 1; }
+.enlace { background: none; color: var(--primario); font-weight: 600; font-size: 14px; padding: 6px 4px; }
+.cancion .cantada { font-size: 12px; color: var(--dorado); }
+.dia-historial { padding: 14px 16px 4px; font-weight: 700; font-size: 14px; color: var(--primario); }
+/* Importar */
+.item-lista.faltante .sub { color: var(--peligro); }
+.aviso-safari p { margin: 6px 0 10px; }
 
 /* Diálogo tipo hoja */
 .velo { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; justify-content: center; }

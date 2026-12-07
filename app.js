@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.2.0";
+const VERSION_APP = "1.2.1";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
@@ -792,6 +792,29 @@ function filasHTML(r, final, conHistorial = false) {
 function revisarSubir() { const b = $("#subir"); if (b) b.classList.toggle("oculto", window.scrollY < 700); }
 window.addEventListener("scroll", revisarSubir, { passive: true });
 
+// ---------- Página de Facebook ----------
+const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61597178616953";
+let ofrecerFacebook = null;
+
+/** Copia la canción (con su código) y abre la página de Facebook para pegarla en una publicación. */
+/** [texto] ya preparado: el iPhone solo deja copiar justo en el momento del toque. */
+function compartirEnFacebook(texto) {
+  navigator.clipboard.writeText(texto)
+    .then(() => aviso("Canción copiada. En la página crea una publicación y pega el texto."))
+    .catch(() => aviso("Abre la canción › Compartir › Copiar el mensaje, y pégalo en la página."));
+  if (!window.open(FACEBOOK_URL, "_blank")) location.href = FACEBOOK_URL;
+}
+
+async function dialogoFacebook(c) {
+  const texto = await textoCancion(c);
+  abrirDialogo(`<h3>¿La compartes en Facebook?</h3>
+    <p>«${esc(c.titulo)}» quedó guardada. Compártela en la página de Corario Abel para que los demás la agreguen a su app.</p>
+    <p>Corario copia la canción con su código y abre la página: allí crea una publicación y pega el texto.</p>
+    <div class="pie"><button class="boton borde" id="fbNo">Ahora no</button><button class="boton" id="fbSi">Compartir en Facebook</button></div>`);
+  $("#fbNo").onclick = cerrarDialogo;
+  $("#fbSi").onclick = () => { cerrarDialogo(); compartirEnFacebook(texto); };
+}
+
 // ---------- Pantalla: Detalle ----------
 function pantallaDetalle(uuid) {
   const c = porUuid(uuid);
@@ -825,6 +848,7 @@ function pantallaDetalle(uuid) {
     </main>`;
   $("#fav").onclick = () => { c.favorita = !c.favorita; guardarCanciones(); pantallaDetalle(uuid); aviso(c.favorita ? "Agregada a favoritas" : "Quitada de favoritas"); };
   $("#compartir").onclick = () => menuCompartir("Compartir «" + c.titulo + "»", con => textoCancion(c, con));
+  if (ofrecerFacebook === c.uuid) { ofrecerFacebook = null; setTimeout(() => dialogoFacebook(c), 300); }
   $("#cantada").onclick = () => {
     if ((historial[c.uuid] || []).includes(hoyIso())) desmarcarHoy(c.uuid); else marcarCantadas([c.uuid]);
     const y = scrollY; pantallaDetalle(uuid); scrollTo(0, y);
@@ -948,6 +972,7 @@ function pantallaEditar(uuid) {
     if (esNueva) {
       const n = { uuid: nuevoUuid(), etiqueta: null, ...d, origen: "propia", favorita: false, actualizado: Date.now() };
       canciones.push(n); indexar(n); guardarCanciones();
+      ofrecerFacebook = n.uuid;   // su pantalla pregunta si la quiere compartir en la página de Facebook
       aviso("Canción creada"); location.replace("#/c/" + encodeURIComponent(n.uuid));
     } else {
       Object.assign(c, d, { actualizado: Date.now(), origen: c.origen === "catalogo" ? "editada" : c.origen });
@@ -1611,6 +1636,7 @@ const AYUDA = [
     "Deja una línea en blanco entre estrofas: así se separan las pantallas al proyectar.",
     "En Link pega el enlace donde se puede escuchar o ver la canción. La lupa la busca en YouTube por ti.",
     "Los temas los puedes escribir separados por coma o tocar los que ya existen.",
+    "Al guardar una canción nueva, Corario te pregunta si la quieres compartir en la página de Facebook de Corario Abel.",
   ]],
   ["Listas de servicio", [
     "En la pestaña Listas crea una lista con nombre y fecha (por ejemplo «Culto dominical»).",
@@ -1675,6 +1701,12 @@ const AYUDA = [
     "Se agregan las canciones nuevas y se actualizan las corregidas. No se borra nada de lo tuyo.",
     "Si tú cambiaste una canción después de que el administrador la editó, se conserva tu versión.",
   ]],
+  ["Página de Facebook", [
+    "En la página de Facebook de Corario Abel se comparten las canciones nuevas que crean los usuarios, y los avisos de nuevas versiones.",
+    "Al final de esta ayuda está el botón para abrirla.",
+    "Cuando creas una canción, Corario te pregunta si la quieres compartir allí: copia la canción con su código y abre la página para que la pegues en una publicación.",
+    "Para agregar una canción que viste en la página, copia el texto completo de la publicación y en Corario toca Importar.",
+  ]],
   ["Personalizar", [
     "Toca el engranaje en Canciones para abrir Ajustes.",
     "Elige el fondo de la app, el color principal y el tamaño de la letra.",
@@ -1687,7 +1719,8 @@ function pantallaAyuda() {
     <p class="texto-ayuda">Corario te ayuda a buscar, organizar, proyectar y compartir las canciones de los servicios. Toca un tema para ver cómo funciona.</p>
     ${AYUDA.map(([t, puntos], i) => `<details class="tema-ayuda" ${i === 0 && !instalada() ? "open" : ""}><summary>${esc(t)}</summary><ul>${puntos.map(p => `<li>${esc(p)}</li>`).join("")}</ul></details>`).join("")}
     <a class="tema-ayuda opcion" href="#/acerca" style="display:flex">${ico("info")}<div class="info"><b>Acerca de Corario Abel</b><small>Creado por ${AUTOR.nombre} · ${AUTOR.contacto}</small></div></a>
-    <p class="creditos-facebook">Hagamos crecer juntos este corario, comparte tu nueva canción en <b>FACEBOOK</b>, <span>corarioabel</span>.</p>
+    <a class="creditos-facebook" href="${FACEBOOK_URL}" target="_blank" rel="noopener">Hagamos crecer juntos este corario, comparte tu nueva canción en <b>FACEBOOK</b>, <span>corarioabel</span>.</a>
+    <div class="caja"><a class="boton borde ancho" href="${FACEBOOK_URL}" target="_blank" rel="noopener">${ico("compartir")}Abrir la página de Facebook</a></div>
   </main>`;
 }
 

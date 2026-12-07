@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.1.0";
+const VERSION_APP = "1.1.1";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
@@ -1306,6 +1306,29 @@ async function iniciar() {
   window.addEventListener("hashchange", render);
   render();
   bienvenida();
-  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  activarActualizaciones();
+}
+
+/**
+ * Cuando se publica una versión nueva, el teléfono la descarga en segundo plano y la app se recarga sola
+ * para mostrarla de una vez. Si el usuario está editando una canción o proyectando, espera a que salga.
+ */
+let actualizacionPendiente = false;
+function activarActualizaciones() {
+  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  const habiaVersion = !!navigator.serviceWorker.controller;
+  const ocupado = () => /^\/(editar|proyectar)/.test(rutaActual) || !$("#dialogo").hidden;
+  const aplicar = () => { aviso("Actualizando Corario Abel…"); setTimeout(() => location.reload(), 600); };
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!habiaVersion || actualizacionPendiente) return;   // primera instalación: no hace falta recargar
+    actualizacionPendiente = true;
+    if (!ocupado()) aplicar();
+  });
+  window.addEventListener("hashchange", () => { if (actualizacionPendiente && !ocupado()) aplicar(); });
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    // Buscar versión nueva al abrir la app y cada vez que vuelve a primer plano.
+    reg.update().catch(() => {});
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+  }).catch(() => {});
 }
 iniciar();

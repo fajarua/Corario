@@ -157,6 +157,29 @@ svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .mini:disabled { opacity: .3; }
 .mini svg { width: 22px; height: 22px; }
 
+.nota-lista { background: var(--contenedor); color: var(--sobre-contenedor); }
+.nota-lista .num, .nota-lista .mini { color: inherit; }
+.nota-lista .num svg { width: 20px; height: 20px; }
+.texto-nota { font-style: italic; white-space: pre-wrap; }
+.cancion .en-lista { color: var(--primario); }
+.cancion .agregar { color: var(--tenue); }
+.parecidas { border-radius: 12px; padding: 12px; background: var(--contenedor); color: var(--sobre-contenedor); }
+.parecidas b { display: block; margin-bottom: 6px; }
+.parecidas .item-lista { padding: 8px 0; }
+.parecidas .sub { color: inherit; opacity: .8; }
+.parecidas small { display: block; margin-top: 4px; opacity: .85; }
+.ver { color: var(--primario); font-weight: 700; font-size: 14px; }
+.creditos-facebook { text-align: center; padding: 16px 24px 8px; font-weight: 600; }
+.creditos-facebook span { color: var(--primario); }
+.acerca .tarjeta.abel { width: 100%; text-align: left; }
+.abel .cabeza-abel { display: flex; align-items: center; gap: 8px; width: 100%; font-weight: 700; font-size: 17px; text-align: left; }
+.abel .cabeza-abel span { flex: 1; }
+.abel .cabeza-abel svg { color: var(--primario); }
+.abel .cuerpo-abel p, .abel .cuerpo-abel li { color: var(--texto); font-size: 15px; }
+.abel .cuerpo-abel ul { padding-left: 20px; margin: 6px 0 0; }
+.abel .cuerpo-abel li { margin-bottom: 8px; }
+.abel h4 { margin: 10px 0 4px; color: var(--primario); font-size: 15px; }
+
 /* Ayuda */
 .tema-ayuda { margin: 8px 16px; background: var(--sup1); border-radius: 14px; border: 1px solid var(--sup3); overflow: hidden; }
 .tema-ayuda summary { list-style: none; padding: 16px; font-weight: 600; font-size: 16px; cursor: pointer; display: flex; justify-content: space-between; }

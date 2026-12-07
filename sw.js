@@ -1,13 +1,16 @@
 // Corario funciona sin internet: guarda la app y el catálogo en el teléfono.
 // Al publicar cambios, sube el número de VERSION para que los teléfonos descarguen lo nuevo.
-const VERSION = "corario-1.2.1";
+const VERSION = "corario-1.2.2";
 const ARCHIVOS = [
   "./", "index.html", "app.css", "app.js", "catalogo.json", "manifest.webmanifest",
   "apple-touch-icon.png", "icono-192.png", "icono-512.png", "icono-maskable-512.png",
 ];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
+  // cache: "reload" pide los archivos frescos a GitHub (si no, podría guardar copias viejas de hasta 10 minutos).
+  e.waitUntil(caches.open(VERSION)
+    .then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: "reload" }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {

@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.2.1";
+const VERSION_APP = "1.2.2";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };

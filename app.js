@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.3.2";
+const VERSION_APP = "1.3.3";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
@@ -271,6 +271,26 @@ const FILTROS_INICIALES = { texto: "", coleccion: 0, favoritas: false, mias: fal
 let F = { ...FILTROS_INICIALES };
 const hayFiltro = () => JSON.stringify(F) !== JSON.stringify(FILTROS_INICIALES);
 const pasaColeccion = (c, col) => col === 1 ? esManantial(c) : col === 2 ? !esManantial(c) : true;
+
+/**
+ * Achica la letra de la caja de acordes para que el renglón más largo quepa completo (igual que en Android).
+ * Si aun con 10 px no cabe, los renglones siguen abajo en vez de quedar cortados.
+ */
+function ajustarAcordes(caja) {
+  const estilo = getComputedStyle(caja);
+  const ancho = caja.clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight);
+  // El tamaño lo deciden los renglones de acordes (hasta 60 caracteres); las frases largas siguen abajo.
+  const largos = caja.textContent.replace(/\t/g, "    ").split("\n").map(l => l.trimEnd().length);
+  const largo = Math.max(1, ...largos.filter(n => n <= 60), Math.min(60, Math.max(0, ...largos)));
+  const prueba = document.createElement("span");   // mide cuánto ocupa un carácter con esta letra
+  prueba.style.cssText = `font:100px ${estilo.fontFamily};position:absolute;visibility:hidden;white-space:pre`;
+  prueba.textContent = "M".repeat(10); document.body.append(prueba);
+  const porCaracter = prueba.getBoundingClientRect().width / 1000; prueba.remove();
+  const ideal = ancho / (largo * porCaracter);
+  const maximo = Math.max(12, pref.tamLetra * 0.8);
+  caja.style.fontSize = Math.min(maximo, Math.max(12, ideal)) + "px";
+  caja.classList.add("envolver");
+}
 
 /** ¿[texto] contiene [frase] empezando al inicio de una palabra? (Ambos ya normalizados.) */
 const contieneFrase = (texto, frase) => texto.startsWith(frase) || texto.includes(" " + frase);
@@ -872,6 +892,7 @@ function pantallaDetalle(uuid) {
   if ($("#verAcordes")) $("#verAcordes").onclick = () => {
     const caja = $("#cajaAcordes"); caja.hidden = !caja.hidden;
     $("#verAcordes").innerHTML = ico("nota") + (caja.hidden ? "Ver acordes" : "Ocultar acordes");
+    if (!caja.hidden) ajustarAcordes(caja);
   };
   $("#cantada").onclick = () => {
     if ((historial[c.uuid] || []).includes(hoyIso())) desmarcarHoy(c.uuid); else marcarCantadas([c.uuid]);

@@ -139,8 +139,10 @@ svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .caja-acordes {
   font-family: ui-monospace, Menlo, Consolas, monospace; font-size: calc(var(--tam-letra) * .8); line-height: 1.35;
   background: var(--sup1); border: 1px solid var(--borde); border-radius: 14px; padding: 12px; margin: 4px 0 12px;
-  overflow-x: auto; white-space: pre;
+  white-space: pre; overflow: hidden;
 }
+/* Si aun con la letra mínima un renglón no cabe, sigue abajo en vez de quedar cortado. */
+.caja-acordes.envolver { white-space: pre-wrap; overflow-wrap: anywhere; }
 .lista-no-cargadas { max-height: 40vh; overflow: auto; margin: 6px 0; padding: 0; list-style: none; }
 .lista-no-cargadas li { padding: 6px 0; border-bottom: 1px solid var(--borde); }
 .lista-no-cargadas small { display: block; color: var(--tenue); }

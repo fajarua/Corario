@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.3.4";
+const VERSION_APP = "1.3.5";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
@@ -2045,7 +2045,14 @@ const AYUDA = [
     "Cuando creas una canción, Corario te pregunta si la quieres compartir allí: copia la canción con su código y abre la página para que la pegues en una publicación.",
     "Para agregar una canción que viste en la página, copia el texto completo de la publicación y en Corario toca Importar.",
     "Para invitar a alguien a instalar Corario Abel, envíale este link: fajarua.github.io/Corario/descargar.html. Reconoce si su teléfono es Android o iPhone y le explica cómo instalarla.",
-    "Para actualizar en Android, descarga la versión nueva desde ese mismo link e instálala encima: no se pierden tus canciones, listas ni favoritas.",
+    "Para actualizar la app no hace falta ese link: mira «Actualizar la app» en esta ayuda.",
+  ]],
+  ["Actualizar la app", [
+    "En iPhone, Corario se actualiza sola: cuando hay una versión nueva, la próxima vez que la abras ya trae lo nuevo. No hay que descargar nada.",
+    "Si acabas de oír de una novedad y no la ves, cierra Corario del todo (desliza hacia arriba en el selector de apps) y ábrela otra vez.",
+    "Abre Corario siempre desde su ícono en la pantalla de inicio, no desde Safari: así se actualiza y conserva tus canciones.",
+    "Las canciones nuevas no necesitan actualizar la app: llegan con «Actualizar desde la nube», en la pestaña Respaldo.",
+    "En Android, la app de Corario avisa sola cuando hay una versión nueva y la instala con «Descargar e instalar».",
   ]],
   ["Personalizar", [
     "Toca el engranaje en Canciones para abrir Ajustes.",

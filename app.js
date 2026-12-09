@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.3.0";
+const VERSION_APP = "1.3.2";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
@@ -199,7 +199,8 @@ function mezclarHistorial(otro) {
   guardarHistorial();
 }
 
-function indexar(c) { indice.set(c.uuid, paraBuscar([c.titulo, c.numero, c.autor, c.etiqueta, c.temas, c.letra].filter(v => v != null).join(" "))); }
+// Se busca en título, número, autor y letra (igual que en Android). Los temas tienen su propio filtro.
+function indexar(c) { indice.set(c.uuid, paraBuscar([c.titulo, c.numero, c.autor, c.etiqueta, c.letra].filter(v => v != null).join(" "))); }
 const porUuid = u => canciones.find(c => c.uuid === u);
 
 function desdeCatalogo(it) {
@@ -271,34 +272,43 @@ let F = { ...FILTROS_INICIALES };
 const hayFiltro = () => JSON.stringify(F) !== JSON.stringify(FILTROS_INICIALES);
 const pasaColeccion = (c, col) => col === 1 ? esManantial(c) : col === 2 ? !esManantial(c) : true;
 
-function verso(c, frase, palabras) {
+/** ¿[texto] contiene [frase] empezando al inicio de una palabra? (Ambos ya normalizados.) */
+const contieneFrase = (texto, frase) => texto.startsWith(frase) || texto.includes(" " + frase);
+
+/** El verso de la letra donde empieza la frase buscada (aunque siga en el renglón siguiente). */
+function verso(c, frase) {
   const lineas = c.letra.split("\n").map(s => s.trim()).filter(Boolean);
   const norm = lineas.map(paraBuscar);
-  const i = norm.findIndex(l => l.includes(frase));
+  const i = norm.findIndex(l => contieneFrase(l, frase));
   if (i >= 0) return lineas[i];
-  let mejor = -1, puntos = 0;
-  norm.forEach((l, j) => { const p = palabras.filter(w => l.includes(w)).length; if (p > puntos) { puntos = p; mejor = j; } });
-  return mejor >= 0 ? lineas[mejor] : null;
+  for (let j = 0; j < norm.length - 1; j++) if (contieneFrase(norm[j] + " " + norm[j + 1], frase)) return lineas[j];
+  return null;
 }
 
 /** Listado principal. */
 function filtrar() { return filtrarCon(F); }
 
 /** Busca con unos filtros cualquiera (el listado principal o el armador de listas). */
+/**
+ * Búsqueda exacta (igual que en Android): lo escrito tiene que aparecer tal cual, en ese orden y empezando donde
+ * empieza una palabra, en el título o en la letra (sin importar tildes, mayúsculas ni comas). La última palabra puede
+ * ir a medias mientras se escribe. Un número solo busca ese número de himnario.
+ */
 function filtrarCon(F) {
-  const frase = paraBuscar(F.texto), palabras = frase.split(" ").filter(Boolean);
+  const frase = paraBuscar(F.texto);
+  const num = /^\d+$/.test(F.texto.trim()) ? +F.texto.trim() : null;
   let r = canciones.filter(c =>
     pasaColeccion(c, F.coleccion) && (!F.favoritas || c.favorita) && (!F.mias || esMia(c)) &&
     (!F.tono || c.tono === F.tono) && (!F.ritmo || c.ritmo === F.ritmo) && (!F.tema || listaTemas(c).includes(F.tema)) &&
-    palabras.every(w => indice.get(c.uuid).includes(w)));
+    (!frase || (num !== null ? c.numero === num : contieneFrase(indice.get(c.uuid), frase))));
   r.sort(F.coleccion === 1 ? (a, b) => (a.numero ?? 1e9) - (b.numero ?? 1e9) : (a, b) => a.titulo.localeCompare(b.titulo, "es"));
   let res = r.map(c => ({ c }));
-  if (palabras.length) {
-    const num = /^\d+$/.test(F.texto.trim()) ? +F.texto.trim() : null;
+  if (frase && num === null) {
+    // Orden: título que empieza así, título que lo contiene, y después la letra.
     res = r.map(c => {
-      const enTitulo = paraBuscar(c.titulo).includes(frase);
-      const p = num !== null && c.numero === num ? 0 : enTitulo ? 1 : indice.get(c.uuid).includes(frase) ? 2 : 3;
-      return { c, p, v: enTitulo ? null : verso(c, frase, palabras) };
+      const t = paraBuscar(c.titulo);
+      const p = t.startsWith(frase) ? 0 : contieneFrase(t, frase) ? 1 : 2;
+      return { c, p, v: p < 2 ? null : verso(c, frase) };
     }).sort((a, b) => a.p - b.p);
   }
   // La canción base (mantenida oprimida) siempre de primera.
@@ -1610,14 +1620,18 @@ async function cargarDeNube() {
 
 // ---------- Cancionero en PDF (igual que en Android) ----------
 // PDF hecho aquí mismo, sin internet: hoja carta, letra Times (viene en todo lector de PDF), orden alfabético.
+// Todas las páginas llevan encabezado; el índice va en tabla y los links de acordes se pueden tocar.
 const Pdf = (() => {
-  const ANCHO = 612, ALTO = 792, MARGEN = 42, ARRIBA = 50, ABAJO = ALTO - 48, SEP = 22;
-  const FUENTES = { n: "Times-Roman", b: "Times-Bold", i: "Times-Italic" };
+  const ANCHO = 612, ALTO = 792, MARGEN = 42, ARRIBA = 62, ABAJO = ALTO - 48, SEP = 22, FILA = 15, RELLENO = 4;
+  const FUENTES = { n: "Times-Roman", b: "Times-Bold", i: "Times-Italic", m: "Courier" };
   const CSS = { n: "", b: "bold ", i: "italic " };
-  const AZUL = [0.165, 0.2, 0.43], GRIS = [0.37, 0.37, 0.41], NEGRO = [0, 0, 0], CLARO = [0.54, 0.54, 0.58];
+  const AZUL = [0.165, 0.2, 0.43], GRIS = [0.37, 0.37, 0.41], NEGRO = [0, 0, 0], CLARO = [0.54, 0.54, 0.58], BLANCO = [1, 1, 1];
+  const CEBRA = [0.94, 0.945, 0.97], RAYA = [0.79, 0.8, 0.84];
   const E = {   // estilos: fuente, tamaño, color
-    cab: ["b", 22, AZUL], sub: ["i", 10, GRIS], sec: ["b", 13, AZUL], ind: ["n", 10, NEGRO], indG: ["n", 10, GRIS],
-    tit: ["b", 12.5, AZUL], meta: ["i", 8.5, GRIS], letra: ["n", 10, NEGRO], pie: ["n", 8, CLARO],
+    enc: ["b", 11, AZUL], encDer: ["i", 8.5, GRIS], sec: ["b", 13, AZUL],
+    tCab: ["b", 9, BLANCO], tab: ["n", 9.5, NEGRO], tabG: ["n", 9.5, GRIS], tabLink: ["i", 9, AZUL],
+    tit: ["b", 12.5, AZUL], meta: ["i", 8.5, GRIS], link: ["i", 8.5, AZUL], letra: ["n", 10, NEGRO],
+    acTit: ["b", 9, AZUL], ac: ["m", 8, NEGRO], pie: ["n", 8, CLARO],
   };
   // Caracteres de Windows-1252 fuera de Latin-1 (comillas tipográficas, guiones, puntos suspensivos…).
   const W = { "€": 128, "‚": 130, "„": 132, "…": 133, "‘": 145, "’": 146, "“": 147, "”": 148, "•": 149, "–": 150, "—": 151, "™": 153 };
@@ -1625,6 +1639,7 @@ const Pdf = (() => {
   const lienzo = document.createElement("canvas").getContext("2d");
   const anchos = {};
   function ancho(texto, [f, tam]) {
+    if (f === "m") return [...texto].length * 0.6 * tam;   // Courier: todas las letras miden lo mismo
     const tabla = anchos[f] || (anchos[f] = {});
     lienzo.font = CSS[f] + '100px "Times New Roman", Times, serif';
     let w = 0;
@@ -1646,6 +1661,14 @@ const Pdf = (() => {
     if (actual) r.push(actual);
     return r;
   }
+  /** Corta un renglón de acordes sin mover los espacios (para que cada acorde quede sobre su sílaba). */
+  function cortar(linea, e, max) {
+    let resto = linea.replace(/\s+$/, "");
+    if (!resto) return [""];
+    const n = Math.max(1, Math.floor(max / ancho("M", e))), r = [];
+    while (resto) { r.push(resto.slice(0, n)); resto = resto.slice(n); }
+    return r;
+  }
   function recortar(s, e, max) {
     if (ancho(s, e) <= max) return s;
     while (s && ancho(s + "…", e) > max) s = s.slice(0, -1);
@@ -1654,77 +1677,122 @@ const Pdf = (() => {
   const meta = c => [c.numero != null ? "Nº " + c.numero : null, c.tipo, c.tono ? "Tono: " + c.tono : null, c.ritmo, c.autor].filter(Boolean).join(" · ");
   const clave = c => c.titulo.trim().replace(/^[¡¿"«'(“\-\s]+/, "");
   const ordenar = cs => [...cs].sort((a, b) => clave(a).localeCompare(clave(b), "es", { sensitivity: "base" }));
+  const acordes = c => (c.acordes || "").trim();
+  const urlDe = a => /^https?:\/\//i.test(a) ? a : "https://" + a;
+  const nueva = () => ({ t: [], r: [], l: [], a: [] });   // textos, cajas, líneas y links de una página
+
+  function celdaAcordes(c, conLetras) {
+    const a = acordes(c);
+    if (!a) return "";
+    if (esLinkAcordes(a)) return a.replace(/^(https?:\/\/)?(www\.)?/i, "").replace(/\/+$/, "");
+    return conLetras ? "Escritos (en la letra)" : "Escritos";
+  }
 
   function letras(cs) {
-    const paginas = [[]], inicio = {};
+    const paginas = [nueva()], inicio = {};
     const anchoCol = (ANCHO - 2 * MARGEN - SEP) / 2;
     let col = 0, y = ARRIBA;
     const x = () => MARGEN + col * (anchoCol + SEP);
-    const saltar = () => { if (col === 0) col = 1; else { col = 0; paginas.push([]); } y = ARRIBA; };
-    const poner = (t, dy, e, ajuste) => { y += alto(e); if (t) paginas[paginas.length - 1].push([t, x(), y - ajuste, e]); };
+    const pg = () => paginas[paginas.length - 1];
+    const saltar = () => { if (col === 0) col = 1; else { col = 0; paginas.push(nueva()); } y = ARRIBA; };
+    const fijo = (t, e, ajuste) => { y += alto(e); if (t) pg().t.push([t, x(), y - ajuste, e]); };
+    const poner = (t, e, ajuste) => { if (y + alto(e) > ABAJO) saltar(); fijo(t, e, ajuste); };
     for (const c of cs) {
+      const a = acordes(c), esLink = !!a && esLinkAcordes(a);
       const tit = envolver(c.titulo.toUpperCase(), E.tit, anchoCol);
       const m = meta(c) ? envolver(meta(c), E.meta, anchoCol) : [];
+      const link = esLink ? envolver("Acordes: " + a, E.link, anchoCol) : [];
       const l = c.letra.trim().split("\n").flatMap(r => envolver(r, E.letra, anchoCol));
-      const cabeza = tit.length * alto(E.tit) + m.length * alto(E.meta) + 4 + Math.min(4, l.length) * alto(E.letra);
+      const escritos = a && !esLink ? a.split("\n").flatMap(r => cortar(r, E.ac, anchoCol)) : [];
+      const cabeza = tit.length * alto(E.tit) + m.length * alto(E.meta) + link.length * alto(E.link) + 4 + Math.min(4, l.length) * alto(E.letra);
       if (y > ARRIBA && y + cabeza > ABAJO) saltar();
       inicio[c.uuid] = paginas.length - 1;
-      tit.forEach(t => poner(t, 0, E.tit, 3));
-      m.forEach(t => poner(t, 0, E.meta, 2));
+      tit.forEach(t => fijo(t, E.tit, 3));
+      m.forEach(t => fijo(t, E.meta, 2));
+      if (link.length) {
+        const y0 = y;
+        link.forEach(t => fijo(t, E.link, 2));
+        pg().a.push([x(), y0, anchoCol, y - y0, urlDe(a)]);   // el link se puede tocar en el PDF
+      }
       y += 4;
-      for (const r of l) { if (y + alto(E.letra) > ABAJO) saltar(); poner(r, 0, E.letra, 3); }
+      for (const r of l) poner(r, E.letra, 3);
+      if (escritos.length) {
+        y += 6;
+        if (y + alto(E.acTit) + 2 * alto(E.ac) > ABAJO) saltar();
+        poner("Acordes", E.acTit, 3);
+        for (const r of escritos) poner(r, E.ac, 2);
+      }
       y += 16;
     }
     return { paginas, inicio };
   }
 
-  function indice(cs, total, pagina) {
-    const paginas = [[]]; let y = ARRIBA;
-    const poner = (t, xx, e, der = false) => paginas[paginas.length - 1].push([t, der ? xx - ancho(t, e) : xx, y, e]);
-    const fecha = new Date().toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
-    y += alto(E.cab); poner("Corario Abel — Cancionero", MARGEN, E.cab);
-    y += alto(E.sub) + 2; poner(`${total} · ${fecha}`, MARGEN, E.sub);
-    y += 22; poner("Índice alfabético", MARGEN, E.sec);
-    y += 10;
-    const der = ANCHO - MARGEN, xNum = der - 190, xTono = der - 145, xRitmo = der - 70;
-    for (const c of cs) {
-      if (y + alto(E.ind) > ABAJO) { paginas.push([]); y = ARRIBA; }
-      y += alto(E.ind) + 1;
-      if (pagina) {
-        const num = String(pagina(c)), wNum = ancho(num, E.ind);
-        const t = recortar(c.titulo, E.ind, der - MARGEN - wNum - 14);
-        poner(t, MARGEN, E.ind);
-        const desde = MARGEN + ancho(t, E.ind) + 6, hasta = der - wNum - 6, punto = ancho(" .", E.indG);
-        const n = Math.floor((hasta - desde) / punto);
-        if (n > 0) poner(" .".repeat(n), hasta, E.indG, true);
-        poner(num, der, E.ind, true);
-      } else {
-        poner(recortar(c.titulo, E.ind, xNum - MARGEN - 10), MARGEN, E.ind);
-        if (c.numero != null) poner("Nº " + c.numero, xNum, E.indG);
-        if (c.tono) poner(c.tono, xTono, E.indG);
-        if (c.ritmo) poner(c.ritmo, xRitmo, E.indG);
-      }
-    }
+  /** Índice en tabla. [pagina] da el número de página de cada canción (con letras) o null (solo índice). */
+  function indice(cs, pagina) {
+    const paginas = [nueva()]; let y = ARRIBA;
+    const pg = () => paginas[paginas.length - 1];
+    y += alto(E.sec); pg().t.push(["Índice alfabético", MARGEN, y, E.sec]);
+    y += 8;
+    const cols = [["#", 26, true], ["Título", 0], ["Nº", 34], ["Tono", 50], ["Ritmo", 56], ["Acordes", 120], ...(pagina ? [["Pág.", 32, true]] : [])];
+    const anchoTabla = ANCHO - 2 * MARGEN, fijo = cols.reduce((s, c) => s + c[1], 0);
+    const ws = cols.map(c => c[1] || anchoTabla - fijo);
+    const xs = [MARGEN]; ws.forEach(w => xs.push(xs[xs.length - 1] + w));
+    const celda = (texto, i, base, e) => {
+      const t = recortar(String(texto), e, ws[i] - 2 * RELLENO);
+      pg().t.push([t, cols[i][2] ? xs[i + 1] - RELLENO - ancho(t, e) : xs[i] + RELLENO, base, e]);
+    };
+    const cabecera = () => {
+      pg().r.push([MARGEN, y, anchoTabla, FILA + 1, AZUL]);
+      cols.forEach((c, i) => celda(c[0], i, y + FILA - 3.5, E.tCab));
+      y += FILA + 1;
+    };
+    cabecera();
+    cs.forEach((c, n) => {
+      if (y + FILA > ABAJO) { paginas.push(nueva()); y = ARRIBA; cabecera(); }
+      if (n % 2 === 1) pg().r.push([MARGEN, y, anchoTabla, FILA, CEBRA]);
+      const base = y + FILA - 4, a = acordes(c), esLink = !!a && esLinkAcordes(a);
+      const valores = [[n + 1, E.tabG], [c.titulo, E.tab], [c.numero ?? "", E.tabG], [c.tono || "", E.tabG], [c.ritmo || "", E.tabG],
+        [celdaAcordes(c, !!pagina), esLink ? E.tabLink : E.tabG], ...(pagina ? [[pagina(c), E.tab]] : [])];
+      valores.forEach(([v, e], i) => { if (String(v).trim()) celda(v, i, base, e); });
+      if (esLink) pg().a.push([xs[5], y, ws[5], FILA, urlDe(a)]);
+      y += FILA;
+      pg().l.push([MARGEN, y, ANCHO - MARGEN, y, RAYA, 0.5]);
+    });
     return paginas;
   }
 
-  /** Arma el archivo PDF: objetos, contenido de cada página y la tabla xref. */
-  function archivo(paginas) {
+  /** Arma el archivo PDF: objetos, contenido de cada página, links y la tabla xref. */
+  function archivo(paginas, encabezado, encabezadoDer) {
     const cadena = t => "(" + [...t].map(ch => { const b = byte(ch); return b === 40 || b === 41 || b === 92 ? "\\" + String.fromCharCode(b) : String.fromCharCode(b); }).join("") + ")";
     const num = v => (Math.round(v * 100) / 100).toString();
-    const objs = [];
-    const nFuente = { n: 3, b: 4, i: 5 };
-    objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
-    for (const [k, id] of Object.entries(nFuente)) objs[id] = `<< /Type /Font /Subtype /Type1 /BaseFont /${FUENTES[k]} /Encoding /WinAnsiEncoding >>`;
+    const col = c => c.map(num).join(" ");
+    const objs = [null, "<< /Type /Catalog /Pages 2 0 R >>", null];
+    const nFuente = {};
+    for (const [k, nombre] of Object.entries(FUENTES)) {
+      nFuente[k] = objs.length;
+      objs.push(`<< /Type /Font /Subtype /Type1 /BaseFont /${nombre} /Encoding /WinAnsiEncoding >>`);
+    }
+    const fuentes = Object.entries(nFuente).map(([k, id]) => `/F${k} ${id} 0 R`).join(" ");
     const kids = [];
     paginas.forEach((pg, i) => {
       const pie = `Corario Abel · ${i + 1} de ${paginas.length}`;
-      const trazos = [...pg, [pie, (ANCHO - ancho(pie, E.pie)) / 2, ALTO - 26, E.pie]];
-      const cont = trazos.map(([t, x, y, [f, tam, color]]) =>
-        `${color.map(num).join(" ")} rg BT /F${f} ${tam} Tf ${num(x)} ${num(ALTO - y)} Td ${cadena(t)} Tj ET`).join("\n");
-      const idCont = objs.length < 6 ? 6 : objs.length, idPag = idCont + 1;
-      objs[idCont] = `<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`;
-      objs[idPag] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ANCHO} ${ALTO}] /Contents ${idCont} 0 R /Resources << /Font << /Fn 3 0 R /Fb 4 0 R /Fi 5 0 R >> >> >>`;
+      const textos = [
+        [encabezado, MARGEN, 34, E.enc], [encabezadoDer, ANCHO - MARGEN - ancho(encabezadoDer, E.encDer), 34, E.encDer],
+        ...pg.t, [pie, (ANCHO - ancho(pie, E.pie)) / 2, ALTO - 26, E.pie],
+      ];
+      const lineas = [[MARGEN, 41, ANCHO - MARGEN, 41, AZUL, 0.8], ...pg.l];
+      const cont = [
+        ...pg.r.map(([x, y, w, h, c]) => `${col(c)} rg ${num(x)} ${num(ALTO - y - h)} ${num(w)} ${num(h)} re f`),
+        ...lineas.map(([x1, y1, x2, y2, c, g]) => `${col(c)} RG ${num(g)} w ${num(x1)} ${num(ALTO - y1)} m ${num(x2)} ${num(ALTO - y2)} l S`),
+        ...textos.map(([t, x, y, [f, tam, c]]) => `${col(c)} rg BT /F${f} ${tam} Tf ${num(x)} ${num(ALTO - y)} Td ${cadena(t)} Tj ET`),
+      ].join("\n");
+      const idCont = objs.length; objs.push(`<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`);
+      const anotaciones = pg.a.map(([x, y, w, h, url]) => {
+        objs.push(`<< /Type /Annot /Subtype /Link /Rect [${num(x)} ${num(ALTO - y - h)} ${num(x + w)} ${num(ALTO - y)}] /Border [0 0 0] /A << /S /URI /URI ${cadena(url)} >> >>`);
+        return (objs.length - 1) + " 0 R";
+      });
+      const idPag = objs.length;
+      objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ANCHO} ${ALTO}] /Contents ${idCont} 0 R /Resources << /Font << ${fuentes} >> >>${anotaciones.length ? ` /Annots [${anotaciones.join(" ")}]` : ""} >>`);
       kids.push(idPag + " 0 R");
     });
     objs[2] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
@@ -1742,14 +1810,16 @@ const Pdf = (() => {
   function crear(cs, conLetras) {
     const orden = ordenar(cs);
     const total = orden.length === 1 ? "1 canción" : orden.length + " canciones";
+    const fecha = new Date().toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
     let paginas;
-    if (!conLetras) paginas = indice(orden, total, null);
+    if (!conLetras) paginas = indice(orden, null);
     else {
       const { paginas: hojas, inicio } = letras(orden);
-      const nIndice = indice(orden, total, () => 0).length;
-      paginas = [...indice(orden, total, c => nIndice + (inicio[c.uuid] ?? 0) + 1), ...hojas];
+      const nIndice = indice(orden, () => 0).length;
+      paginas = [...indice(orden, c => nIndice + (inicio[c.uuid] ?? 0) + 1), ...hojas];
     }
-    return { bytes: archivo(paginas), paginas: paginas.length };
+    const encabezado = conLetras ? "Corario Abel — Cancionero" : "Corario Abel — Índice de canciones";
+    return { bytes: archivo(paginas, encabezado, `${total} · ${fecha}`), paginas: paginas.length };
   }
   return { crear };
 })();
@@ -1839,9 +1909,10 @@ const AYUDA = [
   ["Buscar canciones", [
     "Escribe en la barra de búsqueda el título, el número del himnario o cualquier frase de la letra.",
     "¿No sabes el título? Escribe lo que recuerdes de la letra, por ejemplo «a donde me iré de tu espíritu». Debajo de cada resultado aparece el verso donde está la frase.",
-    "Primero salen las canciones con la frase exacta y después las que tienen las palabras sueltas.",
+    "La búsqueda es exacta: solo salen las canciones que tienen lo que escribiste tal cual y en ese orden. Mientras más escribes, menos resultados.",
+    "Primero salen los títulos que empiezan así, después los que lo contienen y al final las que lo tienen en la letra.",
     "No importan las tildes, las mayúsculas ni las comas: «jehova» encuentra «Jehová».",
-    "Si escribes solo un número (por ejemplo 23), primero aparece el himno con ese número.",
+    "Si escribes solo un número (por ejemplo 23), aparece el himno con ese número.",
     "Al escribir, el listado vuelve arriba solo, para que veas la primera canción encontrada.",
   ]],
   ["Manantial, Cristianas y Todas", [
@@ -1943,8 +2014,8 @@ const AYUDA = [
   ]],
   ["Cancionero en PDF", [
     "En la pestaña Respaldo, «Cancionero en PDF» crea un archivo con todas tus canciones en orden alfabético.",
-    "Índice: la lista de títulos con número, tono y ritmo.",
-    "Con letras: el índice con el número de página de cada canción y luego todas las letras, a dos columnas.",
+    "Índice: una tabla con todas las canciones: número, título, Nº del himnario, tono, ritmo y el link de los acordes.",
+    "Con letras: la misma tabla con el número de página de cada canción y luego todas las letras, a dos columnas. Debajo del título va el link de los acordes; si están escritos, van al final de la letra.",
     "Ábrelo para verlo o imprimirlo, o compártelo para enviarlo por WhatsApp o guardarlo en Archivos.",
   ]],
   ["Página de Facebook", [

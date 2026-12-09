@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.2.3";
+const VERSION_APP = "1.3.0";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
@@ -134,7 +134,7 @@ function hsl(h, s, l) {
 // ---------- Almacenamiento ----------
 const K = {
   canc: "corario-canciones", listas: "corario-listas", pref: "corario-pref", cat: "corario-catalogo", resp: "corario-ultimo-respaldo",
-  hist: "corario-historial", primerUso: "corario-primer-uso", recordar: "corario-recordar-respaldo",
+  hist: "corario-historial", primerUso: "corario-primer-uso", recordar: "corario-recordar-respaldo", nube: "corario-ultima-nube",
 };
 let canciones = [];
 let listas = [];
@@ -206,9 +206,12 @@ function desdeCatalogo(it) {
   return {
     uuid: "cat-" + it.id_original, titulo: it.titulo, numero: it.numero_himnario ?? null, autor: it.autor_o_referencia ?? null,
     etiqueta: it.etiqueta ?? null, tipo: it.tipo ?? null, tono: it.tono || "", ritmo: it.ritmo ?? null,
-    temas: (it.temas || []).join(", "), letra: it.letra, link: it.link ?? null, origen: "catalogo", favorita: false, actualizado: 0,
+    temas: (it.temas || []).join(", "), letra: it.letra, link: it.link ?? null, acordes: it.acordes ?? null,
+    origen: "catalogo", favorita: false, actualizado: 0,
   };
 }
+/** Acordes: un link a una página (se abre) o los acordes escritos (se muestran). Igual que en Android. */
+const esLinkAcordes = s => /^(https?:\/\/|www\.)\S+$/i.test((s || "").trim());
 
 async function actualizarCatalogo() {
   const cat = await (await fetch("catalogo.json")).json();
@@ -439,11 +442,13 @@ async function decodificar(texto) {
     return Array.isArray(p.c) ? p : null;
   } catch { return null; }
 }
-const aCompartida = c => ({ t: c.titulo, n: c.numero, a: c.autor, e: c.etiqueta, y: c.tipo, o: c.tono || "", r: c.ritmo, m: c.temas || "", l: c.letra, k: c.link, u: c.uuid });
+const aCompartida = c => ({ t: c.titulo, n: c.numero, a: c.autor, e: c.etiqueta, y: c.tipo, o: c.tono || "", r: c.ritmo, m: c.temas || "", l: c.letra, k: c.link, u: c.uuid, h: c.acordes || undefined });
 
 async function textoCancion(c, conCodigo = true) {
   const datos = [c.tono && "Tono: " + c.tono, c.ritmo && "Ritmo: " + c.ritmo, c.autor].filter(Boolean).join(" · ");
-  let t = ["🎵 " + c.titulo, datos, c.link ? "▶ " + c.link : null].filter(Boolean).join("\n") + "\n\n" + c.letra.trim();
+  // Con código no va el link visible: Facebook y WhatsApp mostrarían primero el video y esconderían la letra y el código.
+  // El link viaja igual dentro del código.
+  let t = ["🎵 " + c.titulo, datos, c.link && !conCodigo ? "▶ " + c.link : null].filter(Boolean).join("\n") + "\n\n" + c.letra.trim();
   if (conCodigo) t += "\n\n— Para agregarla a Corario, copia este mensaje y abre Importar en la app:\n" + await codificar({ v: 1, c: [aCompartida(c)] });
   return t;
 }
@@ -720,7 +725,8 @@ function pantallaCanciones(restaurar = false) {
 
   pintarListado();
   const q = $("#q");
-  q.addEventListener("input", () => { F.texto = q.value; $("#borrarQ").hidden = !q.value; $("#reiniciar").disabled = !hayFiltro(); pintarListado(); });
+  // Al buscar, volver arriba para que se vea la primera canción encontrada.
+  q.addEventListener("input", () => { F.texto = q.value; $("#borrarQ").hidden = !q.value; $("#reiniciar").disabled = !hayFiltro(); pintarListado(); window.scrollTo(0, 0); });
   $("#borrarQ").onclick = () => { F.texto = ""; q.value = ""; $("#borrarQ").hidden = true; $("#reiniciar").disabled = !hayFiltro(); pintarListado(); };
   $$("[data-col]").forEach(b => b.onclick = () => { F.coleccion = +b.dataset.col; scrollCanciones = 0; pantallaCanciones(); });
   $("#fFav").onclick = () => { F.favoritas = !F.favoritas; pantallaCanciones(); };
@@ -842,13 +848,21 @@ function pantallaDetalle(uuid) {
         ${c.link
           ? `<a class="boton tonal" href="${esc(/^https?:\/\//.test(c.link) ? c.link : "https://" + c.link)}" target="_blank" rel="noopener">${ico("play")}Escuchar / ver</a>`
           : `<a class="boton tonal" href="${esc(youtube(c))}" target="_blank" rel="noopener">${ico("buscar")}Buscar en YouTube</a>`}
+        ${!c.acordes ? "" : esLinkAcordes(c.acordes)
+          ? `<a class="boton borde" href="${esc(/^https?:\/\//i.test(c.acordes.trim()) ? c.acordes.trim() : "https://" + c.acordes.trim())}" target="_blank" rel="noopener">${ico("nota")}Ver acordes</a>`
+          : `<button class="boton borde" id="verAcordes">${ico("nota")}Ver acordes</button>`}
       </div>
+      ${c.acordes && !esLinkAcordes(c.acordes) ? `<pre class="caja-acordes" id="cajaAcordes" hidden>${esc(c.acordes)}</pre>` : ""}
       <div class="tam"><button id="menos">A−</button><button id="masA">A+</button></div>
       <div class="letra">${esc(c.letra)}</div>
     </main>`;
   $("#fav").onclick = () => { c.favorita = !c.favorita; guardarCanciones(); pantallaDetalle(uuid); aviso(c.favorita ? "Agregada a favoritas" : "Quitada de favoritas"); };
   $("#compartir").onclick = () => menuCompartir("Compartir «" + c.titulo + "»", con => textoCancion(c, con));
   if (ofrecerFacebook === c.uuid) { ofrecerFacebook = null; setTimeout(() => dialogoFacebook(c), 300); }
+  if ($("#verAcordes")) $("#verAcordes").onclick = () => {
+    const caja = $("#cajaAcordes"); caja.hidden = !caja.hidden;
+    $("#verAcordes").innerHTML = ico("nota") + (caja.hidden ? "Ver acordes" : "Ocultar acordes");
+  };
   $("#cantada").onclick = () => {
     if ((historial[c.uuid] || []).includes(hoyIso())) desmarcarHoy(c.uuid); else marcarCantadas([c.uuid]);
     const y = scrollY; pantallaDetalle(uuid); scrollTo(0, y);
@@ -899,7 +913,7 @@ function cancionesParecidas(titulo) {
 
 function pantallaEditar(uuid) {
   const esNueva = uuid === "nueva";
-  const c = esNueva ? { titulo: "", numero: null, autor: "", tipo: null, tono: "", ritmo: null, temas: "", letra: "", link: "" } : porUuid(uuid);
+  const c = esNueva ? { titulo: "", numero: null, autor: "", tipo: null, tono: "", ritmo: null, temas: "", letra: "", link: "", acordes: "" } : porUuid(uuid);
   if (!c) { location.replace("#/"); return; }
   const todosTemas = [...new Set(canciones.flatMap(listaTemas))].sort((a, b) => a.localeCompare(b, "es"));
   const opts = (ops, val, vacio) => `<option value="">${vacio}</option>` + ops.map(o => `<option ${o === val ? "selected" : ""}>${esc(o)}</option>`).join("");
@@ -921,6 +935,10 @@ function pantallaEditar(uuid) {
         <div class="con-boton"><input id="eLink" type="url" inputmode="url" value="${esc(c.link || "")}" placeholder="https://www.youtube.com/…" autocapitalize="off">
         <button class="icono" id="buscarYT" aria-label="Buscar en YouTube">${ico("buscar")}</button></div>
         <span class="nota">Donde se puede escuchar o ver la canción. La lupa la busca en YouTube.</span></div>
+      <div class="campo"><label>Acordes (link o escritos)</label>
+        <div class="con-boton"><textarea id="eAcordes" class="acordes" rows="3" placeholder="https://… o escribe los acordes" autocapitalize="off" spellcheck="false">${esc(c.acordes || "")}</textarea>
+        <button class="icono" id="buscarAcordes" aria-label="Buscar acordes en internet">${ico("buscar")}</button></div>
+        <span class="nota">Pega el link de una página con los acordes, o escríbelos aquí (por ejemplo, la propuesta en otro tono para voces de mujeres).</span></div>
       <div class="campo"><label>Temas</label><input id="eTemas" value="${esc(c.temas || "")}" placeholder="Separados por coma">
         <div class="chips" id="chipsTemas" style="margin-top:6px"></div></div>
       <div class="campo" id="wLetra"><label>Letra <b>*</b></label>
@@ -955,11 +973,16 @@ function pantallaEditar(uuid) {
   }
   $("#eNumero").oninput = e => { if (e.target.value && !$("#eTipo").value) $("#eTipo").value = "Manantial"; };
   $("#buscarYT").onclick = () => window.open(youtube({ titulo: $("#eTitulo").value, autor: $("#eAutor").value }), "_blank");
+  $("#buscarAcordes").onclick = () => {
+    const t = $("#eTitulo").value.trim(); if (!t) { aviso("Primero escribe el título"); return; }
+    window.open("https://www.google.com/search?q=" + encodeURIComponent("acordes " + t), "_blank");
+  };
   $("#guardar").onclick = () => {
     const v = id => $(id).value.trim();
     const d = {
       titulo: v("#eTitulo"), tono: v("#eTono"), ritmo: v("#eRitmo") || null, numero: v("#eNumero") ? parseInt(v("#eNumero"), 10) : null,
       tipo: v("#eTipo") || null, autor: v("#eAutor") || null, link: v("#eLink") || null,
+      acordes: $("#eAcordes").value.replace(/\s+$/, "") || null,
       temas: v("#eTemas").split(",").map(t => t.trim()).filter(Boolean).join(", "), letra: $("#eLetra").value.replace(/\s+$/, ""),
     };
     const faltan = [];
@@ -1415,7 +1438,7 @@ async function pantallaImportar(d) {
           const x = f.x;
           const c = {
             uuid: x.u && !porUuid(x.u) ? x.u : nuevoUuid(), titulo: x.t, numero: x.n ?? null, autor: x.a ?? null, etiqueta: x.e ?? null,
-            tipo: x.y ?? null, tono: x.o || "", ritmo: x.r ?? null, temas: x.m || "", letra: x.l, link: x.k ?? null,
+            tipo: x.y ?? null, tono: x.o || "", ritmo: x.r ?? null, temas: x.m || "", letra: x.l, link: x.k ?? null, acordes: x.h ?? null,
             origen: "importada", favorita: false, actualizado: Date.now(),
           };
           canciones.push(c); indexar(c); n++; local = c.uuid;
@@ -1451,12 +1474,22 @@ function pantallaRespaldo() {
       <input type="file" id="rArchivo" accept=".json,application/json" hidden>
     </div>
     <div class="tarjeta"><h3>Base del grupo</h3>
-      <p>Cuando el administrador envíe al grupo de WhatsApp el archivo <b>corario-base-(fecha).json</b>:</p>
+      <p>Cuando el administrador envíe al grupo de WhatsApp el archivo <b>corario-base.json</b>:</p>
       <ol style="color:var(--tenue);font-size:14px;padding-left:20px;margin:6px 0">
         <li>En WhatsApp, abre el archivo, toca Compartir y elige <b>Guardar en Archivos</b>.</li>
         <li>Aquí toca <b>Restaurar o cargar base</b> y escoge ese archivo.</li>
       </ol>
       <p>Se agregan las canciones nuevas y se actualizan las corregidas. No se borra nada de lo tuyo.</p>
+    </div>
+    <div class="tarjeta"><h3>Nube: base de canciones</h3>
+      <p>Descarga la base de canciones más reciente que publica el administrador de Corario Abel. Se agregan las canciones nuevas y se actualizan las corregidas. No se borra nada tuyo.</p>
+      <p>Última actualización: <b>${+localStorage.getItem(K.nube) ? new Date(+localStorage.getItem(K.nube)).toLocaleString("es-CO") : "nunca"}</b></p>
+      <div class="acciones"><button class="boton" id="rNube">${ico("descargar")}Actualizar desde la nube</button></div>
+    </div>
+    <div class="tarjeta"><h3>Cancionero en PDF</h3>
+      <p>Todas las canciones que tienes, ordenadas alfabéticamente. El índice trae número, tono y ritmo; el cancionero completo trae además las letras, con el número de página de cada una.</p>
+      <div class="acciones"><button class="boton tonal" id="rPdfIndice">${ico("lista")}Índice</button>
+      <button class="boton" id="rPdfLetras">${ico("texto")}Con letras</button></div>
     </div></main>`;
   $("#rExportar").onclick = exportarRespaldo;
   $("#rRestaurar").onclick = () => $("#rArchivo").click();
@@ -1464,10 +1497,15 @@ function pantallaRespaldo() {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     const ok = await confirmar("¿Cargar este archivo?", "Puede ser tu respaldo personal o la base del administrador. Se agregan las canciones nuevas y se actualizan las más recientes. No se borra nada.", "Cargar");
     if (!ok) return;
-    const r = restaurar(await f.text());
-    abrirDialogo(`<h3>${r.ok ? "Listo" : "No se pudo cargar"}</h3><p>${esc(r.msg)}</p><div class="pie"><button class="boton" id="rOk">Aceptar</button></div>`);
-    $("#rOk").onclick = () => { cerrarDialogo(); pantallaRespaldo(); };
+    dialogoResultadoCarga(restaurar(await f.text()), pantallaRespaldo);
   };
+  $("#rNube").onclick = async () => {
+    const b = $("#rNube"); b.disabled = true; b.innerHTML = ico("descargar") + "Descargando…";
+    const r = await cargarDeNube();
+    dialogoResultadoCarga(r, pantallaRespaldo);
+  };
+  $("#rPdfIndice").onclick = () => crearPdf(false);
+  $("#rPdfLetras").onclick = () => crearPdf(true);
 }
 
 async function exportarRespaldo() {
@@ -1476,7 +1514,7 @@ async function exportarRespaldo() {
     app: "Corario", version: 1, fecha: Date.now(),
     canciones: mias.map(c => ({
       uuid: c.uuid, titulo: c.titulo, numeroHimnario: c.numero, autor: c.autor, etiqueta: c.etiqueta, tipo: c.tipo, tono: c.tono || "",
-      ritmo: c.ritmo, temas: c.temas || "", letra: c.letra, link: c.link, origen: c.origen, publica: false, actualizado: c.actualizado || 0,
+      ritmo: c.ritmo, temas: c.temas || "", letra: c.letra, link: c.link, acordes: c.acordes || null, origen: c.origen, publica: false, actualizado: c.actualizado || 0,
     })),
     favoritas: canciones.filter(c => c.favorita).map(c => c.uuid),
     listas: listas.map(l => ({ nombre: l.nombre, fecha: l.fecha, canciones: l.canciones.join(","), creada: l.creada })),
@@ -1506,23 +1544,29 @@ function restaurar(texto) {
   // Nunca se borra nada: las canciones que el usuario creó y no vienen en el archivo se quedan intactas.
   // Se compara por título para no duplicar una canción que el usuario ya había agregado por su cuenta.
   const propias = canciones.filter(esMia).length;
-  const titulos = new Set(canciones.map(c => paraBuscar(c.titulo)));
+  const titulos = new Map(canciones.map(c => [paraBuscar(c.titulo), c.titulo]));
   const favs = new Set(r.favoritas || []);
-  let nuevas = 0, actualizadas = 0, repetidas = 0;
+  let nuevas = 0, actualizadas = 0;
+  const noCargadas = [];   // [título, motivo]
+  const difiere = (c, l) => ["titulo", "tono", "ritmo", "numero", "autor", "tipo", "temas", "link", "acordes"]
+    .some(k => (c[k] ?? "") !== (l[k] ?? "")) || c.letra.trimEnd() !== (l.letra || "").trimEnd();
   for (const x of r.canciones) {
-    if (!x.uuid || !x.titulo || typeof x.letra !== "string") continue;
+    if (!x.uuid || !x.titulo || typeof x.letra !== "string" || !x.letra.trim()) {
+      noCargadas.push([x.titulo || "(sin título)", "Le falta el título o la letra"]); continue;
+    }
     const c = {
       uuid: x.uuid, titulo: x.titulo, numero: x.numeroHimnario ?? null, autor: x.autor ?? null, etiqueta: x.etiqueta ?? null, tipo: x.tipo ?? null,
-      tono: x.tono || "", ritmo: x.ritmo ?? null, temas: x.temas || "", letra: x.letra, link: x.link ?? null,
+      tono: x.tono || "", ritmo: x.ritmo ?? null, temas: x.temas || "", letra: x.letra, link: x.link ?? null, acordes: x.acordes ?? null,
       origen: x.origen || "propia", favorita: favs.has(x.uuid), actualizado: x.actualizado || 0,
     };
     const local = porUuid(c.uuid);
     if (!local) {
       const clave = paraBuscar(c.titulo);
-      if (titulos.has(clave)) { repetidas++; continue; }
-      canciones.push(c); indexar(c); titulos.add(clave); nuevas++;
+      if (titulos.has(clave)) { noCargadas.push([c.titulo, `Ya tienes otra canción con el mismo título («${titulos.get(clave)}»)`]); continue; }
+      canciones.push(c); indexar(c); titulos.set(clave, c.titulo); nuevas++;
     }
     else if (c.actualizado > (local.actualizado || 0)) { Object.assign(local, c, { favorita: local.favorita || c.favorita }); indexar(local); actualizadas++; }
+    else if (c.actualizado < (local.actualizado || 0) && difiere(c, local)) noCargadas.push([c.titulo, "La editaste en este teléfono después; se conservó tu versión"]);
   }
   canciones.forEach(c => { if (favs.has(c.uuid)) c.favorita = true; });
   mezclarHistorial(r.historial);
@@ -1535,9 +1579,201 @@ function restaurar(texto) {
   }
   guardarCanciones(); guardarListas();
   const firma = r.publicadoPor ? `Base enviada por ${r.publicadoPor}. ` : "";
-  const extra = (repetidas ? ` ${repetidas} no se agregaron porque ya tenías una canción con el mismo título.` : "")
+  const extra = (noCargadas.length ? ` ${noCargadas.length} no se pudieron cargar (mira el listado).` : "")
     + (propias ? ` Tus ${propias} canciones propias se conservaron.` : "");
-  return { ok: true, msg: `${firma}Cargado: ${nuevas} canciones nuevas, ${actualizadas} actualizadas y ${listasNuevas} listas.${extra}` };
+  return { ok: true, msg: `${firma}Cargado: ${nuevas} canciones nuevas, ${actualizadas} actualizadas y ${listasNuevas} listas.${extra}`, noCargadas };
+}
+
+/** Aviso al terminar de cargar una base: resumen y listado de las canciones que no se pudieron cargar. */
+function dialogoResultadoCarga(r, despues) {
+  const nc = r.noCargadas || [];
+  abrirDialogo(`<h3>${r.ok ? "Actualización terminada" : "No se pudo cargar"}</h3><p>${esc(r.msg)}</p>
+    ${nc.length ? `<div class="titulo-no-cargadas">No se cargaron (${nc.length}):</div>
+      <ul class="lista-no-cargadas">${nc.map(([t, m]) => `<li>${esc(t)}<small>${esc(m)}</small></li>`).join("")}</ul>` : ""}
+    <div class="pie">${nc.length ? `<button class="boton borde" id="rCopiar">Copiar listado</button>` : ""}<button class="boton" id="rOk">Aceptar</button></div>`, despues);
+  if ($("#rCopiar")) $("#rCopiar").onclick = () => copiar("Canciones que no se cargaron:\n" + nc.map(([t, m]) => `• ${t} — ${m}`).join("\n"));
+  $("#rOk").onclick = cerrarDialogo;
+}
+
+/** Base de canciones publicada en GitHub, junto a esta app: se descarga y se carga sin borrar nada. */
+const ARCHIVO_BASE_NUBE = "corario-base.json";
+async function cargarDeNube() {
+  let res;
+  try { res = await fetch(ARCHIVO_BASE_NUBE + "?t=" + Date.now(), { cache: "no-store" }); }
+  catch { return { ok: false, msg: "No hay conexión a internet. Revisa los datos o el wifi e intenta de nuevo." }; }
+  if (res.status === 404) return { ok: false, msg: "Todavía no hay una base publicada en la nube." };
+  if (!res.ok) return { ok: false, msg: `La nube respondió con un error (${res.status}). Intenta más tarde.` };
+  const r = restaurar(await res.text());
+  if (r.ok) localStorage.setItem(K.nube, String(Date.now()));
+  return r;
+}
+
+// ---------- Cancionero en PDF (igual que en Android) ----------
+// PDF hecho aquí mismo, sin internet: hoja carta, letra Times (viene en todo lector de PDF), orden alfabético.
+const Pdf = (() => {
+  const ANCHO = 612, ALTO = 792, MARGEN = 42, ARRIBA = 50, ABAJO = ALTO - 48, SEP = 22;
+  const FUENTES = { n: "Times-Roman", b: "Times-Bold", i: "Times-Italic" };
+  const CSS = { n: "", b: "bold ", i: "italic " };
+  const AZUL = [0.165, 0.2, 0.43], GRIS = [0.37, 0.37, 0.41], NEGRO = [0, 0, 0], CLARO = [0.54, 0.54, 0.58];
+  const E = {   // estilos: fuente, tamaño, color
+    cab: ["b", 22, AZUL], sub: ["i", 10, GRIS], sec: ["b", 13, AZUL], ind: ["n", 10, NEGRO], indG: ["n", 10, GRIS],
+    tit: ["b", 12.5, AZUL], meta: ["i", 8.5, GRIS], letra: ["n", 10, NEGRO], pie: ["n", 8, CLARO],
+  };
+  // Caracteres de Windows-1252 fuera de Latin-1 (comillas tipográficas, guiones, puntos suspensivos…).
+  const W = { "€": 128, "‚": 130, "„": 132, "…": 133, "‘": 145, "’": 146, "“": 147, "”": 148, "•": 149, "–": 150, "—": 151, "™": 153 };
+  const byte = ch => { const c = ch.charCodeAt(0); return c >= 32 && c < 127 ? c : c >= 160 && c <= 255 ? c : W[ch] || 63; };
+  const lienzo = document.createElement("canvas").getContext("2d");
+  const anchos = {};
+  function ancho(texto, [f, tam]) {
+    const tabla = anchos[f] || (anchos[f] = {});
+    lienzo.font = CSS[f] + '100px "Times New Roman", Times, serif';
+    let w = 0;
+    for (const ch of texto) w += tabla[ch] ?? (tabla[ch] = lienzo.measureText(ch).width / 100);
+    return w * tam;
+  }
+  const alto = e => e[1] * 1.32;
+  function envolver(texto, e, max) {
+    if (!texto.trim()) return [""];
+    const r = []; let actual = "";
+    for (const p of texto.trim().split(/\s+/)) {
+      const prueba = actual ? actual + " " + p : p;
+      if (ancho(prueba, e) <= max) { actual = prueba; continue; }
+      if (actual) r.push(actual);
+      let resto = p;
+      while (ancho(resto, e) > max) { let n = resto.length; while (n > 1 && ancho(resto.slice(0, n), e) > max) n--; r.push(resto.slice(0, n)); resto = resto.slice(n); }
+      actual = resto;
+    }
+    if (actual) r.push(actual);
+    return r;
+  }
+  function recortar(s, e, max) {
+    if (ancho(s, e) <= max) return s;
+    while (s && ancho(s + "…", e) > max) s = s.slice(0, -1);
+    return s + "…";
+  }
+  const meta = c => [c.numero != null ? "Nº " + c.numero : null, c.tipo, c.tono ? "Tono: " + c.tono : null, c.ritmo, c.autor].filter(Boolean).join(" · ");
+  const clave = c => c.titulo.trim().replace(/^[¡¿"«'(“\-\s]+/, "");
+  const ordenar = cs => [...cs].sort((a, b) => clave(a).localeCompare(clave(b), "es", { sensitivity: "base" }));
+
+  function letras(cs) {
+    const paginas = [[]], inicio = {};
+    const anchoCol = (ANCHO - 2 * MARGEN - SEP) / 2;
+    let col = 0, y = ARRIBA;
+    const x = () => MARGEN + col * (anchoCol + SEP);
+    const saltar = () => { if (col === 0) col = 1; else { col = 0; paginas.push([]); } y = ARRIBA; };
+    const poner = (t, dy, e, ajuste) => { y += alto(e); if (t) paginas[paginas.length - 1].push([t, x(), y - ajuste, e]); };
+    for (const c of cs) {
+      const tit = envolver(c.titulo.toUpperCase(), E.tit, anchoCol);
+      const m = meta(c) ? envolver(meta(c), E.meta, anchoCol) : [];
+      const l = c.letra.trim().split("\n").flatMap(r => envolver(r, E.letra, anchoCol));
+      const cabeza = tit.length * alto(E.tit) + m.length * alto(E.meta) + 4 + Math.min(4, l.length) * alto(E.letra);
+      if (y > ARRIBA && y + cabeza > ABAJO) saltar();
+      inicio[c.uuid] = paginas.length - 1;
+      tit.forEach(t => poner(t, 0, E.tit, 3));
+      m.forEach(t => poner(t, 0, E.meta, 2));
+      y += 4;
+      for (const r of l) { if (y + alto(E.letra) > ABAJO) saltar(); poner(r, 0, E.letra, 3); }
+      y += 16;
+    }
+    return { paginas, inicio };
+  }
+
+  function indice(cs, total, pagina) {
+    const paginas = [[]]; let y = ARRIBA;
+    const poner = (t, xx, e, der = false) => paginas[paginas.length - 1].push([t, der ? xx - ancho(t, e) : xx, y, e]);
+    const fecha = new Date().toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
+    y += alto(E.cab); poner("Corario Abel — Cancionero", MARGEN, E.cab);
+    y += alto(E.sub) + 2; poner(`${total} · ${fecha}`, MARGEN, E.sub);
+    y += 22; poner("Índice alfabético", MARGEN, E.sec);
+    y += 10;
+    const der = ANCHO - MARGEN, xNum = der - 190, xTono = der - 145, xRitmo = der - 70;
+    for (const c of cs) {
+      if (y + alto(E.ind) > ABAJO) { paginas.push([]); y = ARRIBA; }
+      y += alto(E.ind) + 1;
+      if (pagina) {
+        const num = String(pagina(c)), wNum = ancho(num, E.ind);
+        const t = recortar(c.titulo, E.ind, der - MARGEN - wNum - 14);
+        poner(t, MARGEN, E.ind);
+        const desde = MARGEN + ancho(t, E.ind) + 6, hasta = der - wNum - 6, punto = ancho(" .", E.indG);
+        const n = Math.floor((hasta - desde) / punto);
+        if (n > 0) poner(" .".repeat(n), hasta, E.indG, true);
+        poner(num, der, E.ind, true);
+      } else {
+        poner(recortar(c.titulo, E.ind, xNum - MARGEN - 10), MARGEN, E.ind);
+        if (c.numero != null) poner("Nº " + c.numero, xNum, E.indG);
+        if (c.tono) poner(c.tono, xTono, E.indG);
+        if (c.ritmo) poner(c.ritmo, xRitmo, E.indG);
+      }
+    }
+    return paginas;
+  }
+
+  /** Arma el archivo PDF: objetos, contenido de cada página y la tabla xref. */
+  function archivo(paginas) {
+    const cadena = t => "(" + [...t].map(ch => { const b = byte(ch); return b === 40 || b === 41 || b === 92 ? "\\" + String.fromCharCode(b) : String.fromCharCode(b); }).join("") + ")";
+    const num = v => (Math.round(v * 100) / 100).toString();
+    const objs = [];
+    const nFuente = { n: 3, b: 4, i: 5 };
+    objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+    for (const [k, id] of Object.entries(nFuente)) objs[id] = `<< /Type /Font /Subtype /Type1 /BaseFont /${FUENTES[k]} /Encoding /WinAnsiEncoding >>`;
+    const kids = [];
+    paginas.forEach((pg, i) => {
+      const pie = `Corario Abel · ${i + 1} de ${paginas.length}`;
+      const trazos = [...pg, [pie, (ANCHO - ancho(pie, E.pie)) / 2, ALTO - 26, E.pie]];
+      const cont = trazos.map(([t, x, y, [f, tam, color]]) =>
+        `${color.map(num).join(" ")} rg BT /F${f} ${tam} Tf ${num(x)} ${num(ALTO - y)} Td ${cadena(t)} Tj ET`).join("\n");
+      const idCont = objs.length < 6 ? 6 : objs.length, idPag = idCont + 1;
+      objs[idCont] = `<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`;
+      objs[idPag] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ANCHO} ${ALTO}] /Contents ${idCont} 0 R /Resources << /Font << /Fn 3 0 R /Fb 4 0 R /Fi 5 0 R >> >> >>`;
+      kids.push(idPag + " 0 R");
+    });
+    objs[2] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
+    let s = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+    const pos = [];
+    for (let i = 1; i < objs.length; i++) { pos[i] = s.length; s += `${i} 0 obj\n${objs[i]}\nendobj\n`; }
+    const xref = s.length;
+    s += `xref\n0 ${objs.length}\n0000000000 65535 f \n` + pos.slice(1).map(p => String(p).padStart(10, "0") + " 00000 n \n").join("");
+    s += `trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    const bytes = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i) & 255;
+    return bytes;
+  }
+
+  function crear(cs, conLetras) {
+    const orden = ordenar(cs);
+    const total = orden.length === 1 ? "1 canción" : orden.length + " canciones";
+    let paginas;
+    if (!conLetras) paginas = indice(orden, total, null);
+    else {
+      const { paginas: hojas, inicio } = letras(orden);
+      const nIndice = indice(orden, total, () => 0).length;
+      paginas = [...indice(orden, total, c => nIndice + (inicio[c.uuid] ?? 0) + 1), ...hojas];
+    }
+    return { bytes: archivo(paginas), paginas: paginas.length };
+  }
+  return { crear };
+})();
+
+async function crearPdf(conLetras) {
+  aviso("Preparando el PDF…");
+  await new Promise(r => setTimeout(r, 30));   // deja ver el aviso antes del trabajo
+  const { bytes, paginas } = Pdf.crear(canciones, conLetras);
+  const nombre = conLetras ? "Corario-Abel-cancionero.pdf" : "Corario-Abel-indice.pdf";
+  const archivo = new File([bytes], nombre, { type: "application/pdf" });
+  const url = URL.createObjectURL(archivo);
+  const puedeCompartir = navigator.canShare && navigator.canShare({ files: [archivo] });
+  abrirDialogo(`<h3>PDF listo</h3><p>${esc(nombre)} · ${paginas} ${paginas === 1 ? "página" : "páginas"}.</p>
+    <p>Ábrelo para verlo o imprimirlo${puedeCompartir ? ", o compártelo para enviarlo por WhatsApp o guardarlo en Archivos" : ", o descárgalo"}.</p>
+    <div class="pie"><button class="boton borde" id="pdfAbrir">Abrir</button>
+    <button class="boton" id="pdfCompartir">${puedeCompartir ? "Compartir o guardar" : "Descargar"}</button></div>`, () => setTimeout(() => URL.revokeObjectURL(url), 60000));
+  $("#pdfAbrir").onclick = () => { if (!window.open(url, "_blank")) location.href = url; };
+  $("#pdfCompartir").onclick = async () => {
+    if (puedeCompartir) {
+      try { await navigator.share({ files: [archivo], title: "Cancionero Corario Abel" }); } catch (e) { if (e.name !== "AbortError") aviso("No se pudo compartir"); }
+    } else {
+      const a = document.createElement("a"); a.href = url; a.download = nombre; document.body.append(a); a.click(); a.remove();
+    }
+  };
 }
 
 // ---------- Pantalla: Ajustes ----------
@@ -1606,6 +1842,7 @@ const AYUDA = [
     "Primero salen las canciones con la frase exacta y después las que tienen las palabras sueltas.",
     "No importan las tildes, las mayúsculas ni las comas: «jehova» encuentra «Jehová».",
     "Si escribes solo un número (por ejemplo 23), primero aparece el himno con ese número.",
+    "Al escribir, el listado vuelve arriba solo, para que veas la primera canción encontrada.",
   ]],
   ["Manantial, Cristianas y Todas", [
     "Los tres botones debajo de la búsqueda separan el compilatorio Manantial (las canciones con número) de las demás canciones cristianas.",
@@ -1625,6 +1862,7 @@ const AYUDA = [
     "Toca una canción para ver su letra, tono, ritmo, número y temas.",
     "La estrella la marca como favorita. A− y A+ cambian el tamaño de la letra.",
     "Si tiene link, el botón «Escuchar / ver» la abre en YouTube, Spotify o donde esté. Si no, «Buscar en YouTube» la busca por el título.",
+    "Si tiene acordes, aparece «Ver acordes»: abre la página donde están o los muestra debajo, si están escritos.",
     "El ícono de compartir la envía por WhatsApp u otra app.",
     "En el menú ⋮ puedes agregarla a una lista, mostrar su código QR, copiar la letra o borrarla.",
     "Debajo de los datos ves cuántas veces se ha cantado y cuándo fue la última vez; «Cantada hoy» la anota en el historial.",
@@ -1635,6 +1873,7 @@ const AYUDA = [
     "Mientras escribes el título, Corario te avisa si ya existe una canción igual o parecida. Tócala para verla antes de seguir llenando.",
     "Deja una línea en blanco entre estrofas: así se separan las pantallas al proyectar.",
     "En Link pega el enlace donde se puede escuchar o ver la canción. La lupa la busca en YouTube por ti.",
+    "En Acordes pega el link de una página con los acordes, o escríbelos directamente (por ejemplo, la propuesta en otro tono para un grupo de alabanza de mujeres). La lupa busca los acordes en internet.",
     "Los temas los puedes escribir separados por coma o tocar los que ya existen.",
     "Al guardar una canción nueva, Corario te pregunta si la quieres compartir en la página de Facebook de Corario Abel.",
   ]],
@@ -1682,7 +1921,7 @@ const AYUDA = [
   ]],
   ["Compartir e intercambiar", [
     "Toca el ícono de compartir en una canción o en una lista y elige: WhatsApp, Otra app o Solo la letra, sin código.",
-    "El mensaje trae la letra y, al final, un código que empieza con CORARIO1.",
+    "El mensaje trae la letra y, al final, un código que empieza con CORARIO1. El link de YouTube no se ve en el mensaje (así en Facebook se ve la letra y no el video), pero viaja dentro del código.",
     "Quien lo recibe copia el mensaje completo, abre Corario y toca Importar (la flecha hacia abajo, arriba en Canciones).",
     "También puedes mostrar un código QR: en una canción, ⋮ › Código QR; en una lista, ⋮ › Mostrar código QR.",
     "Funciona entre iPhone y Android: los códigos son los mismos en las dos versiones.",
@@ -1694,12 +1933,19 @@ const AYUDA = [
     "Corario te lo recuerda: si tienes canciones propias, favoritas o listas y hace 30 días no guardas una copia (o nunca la has guardado), al abrir la app aparece un aviso. «Más tarde» lo pospone una semana.",
     "El respaldo guarda también el historial de canciones cantadas.",
   ]],
-  ["Base del grupo", [
-    "El administrador de Corario envía al grupo de WhatsApp un archivo llamado corario-base-(fecha).json con las canciones nuevas y corregidas.",
-    "En WhatsApp abre el archivo, toca Compartir y elige «Guardar en Archivos».",
-    "En Corario, pestaña Respaldo, toca «Restaurar o cargar base» y escoge ese archivo.",
+  ["Base del grupo y nube", [
+    "El administrador de Corario publica la base de canciones (corario-base.json) con las canciones nuevas y corregidas.",
+    "La forma más fácil: en la pestaña Respaldo toca «Actualizar desde la nube». Corario descarga la base más reciente.",
+    "También la puede enviar al grupo de WhatsApp: abre el archivo, toca Compartir, elige «Guardar en Archivos» y en Respaldo toca «Restaurar o cargar base».",
     "Se agregan las canciones nuevas y se actualizan las corregidas. No se borra nada de lo tuyo.",
+    "Al terminar aparece un aviso con el resumen y el listado de las canciones que no se pudieron cargar, con el motivo (por ejemplo, ya tenías otra con el mismo título). «Copiar listado» lo copia para enviarlo.",
     "Si tú cambiaste una canción después de que el administrador la editó, se conserva tu versión.",
+  ]],
+  ["Cancionero en PDF", [
+    "En la pestaña Respaldo, «Cancionero en PDF» crea un archivo con todas tus canciones en orden alfabético.",
+    "Índice: la lista de títulos con número, tono y ritmo.",
+    "Con letras: el índice con el número de página de cada canción y luego todas las letras, a dos columnas.",
+    "Ábrelo para verlo o imprimirlo, o compártelo para enviarlo por WhatsApp o guardarlo en Archivos.",
   ]],
   ["Página de Facebook", [
     "En la página de Facebook de Corario Abel se comparten las canciones nuevas que crean los usuarios, y los avisos de nuevas versiones.",

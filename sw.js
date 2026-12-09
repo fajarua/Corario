@@ -1,6 +1,6 @@
 // Corario funciona sin internet: guarda la app y el catálogo en el teléfono.
 // Al publicar cambios, sube el número de VERSION para que los teléfonos descarguen lo nuevo.
-const VERSION = "corario-1.2.3";
+const VERSION = "corario-1.3.0";
 const ARCHIVOS = [
   "./", "index.html", "app.css", "app.js", "catalogo.json", "manifest.webmanifest",
   "apple-touch-icon.png", "icono-192.png", "icono-512.png", "icono-maskable-512.png",
@@ -22,7 +22,10 @@ self.addEventListener("activate", e => {
 // Primero lo guardado (rápido y sin internet); si hay internet, se actualiza en segundo plano.
 self.addEventListener("fetch", e => {
   const req = e.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== location.origin) return;
+  // La base de la nube siempre se pide fresca a GitHub (no se guarda copia).
+  if (url.pathname.endsWith("/corario-base.json")) return;
   e.respondWith(caches.open(VERSION).then(async cache => {
     const guardado = await cache.match(req, { ignoreSearch: true });
     const red = fetch(req).then(r => { if (r.ok) cache.put(req, r.clone()); return r; }).catch(() => guardado);

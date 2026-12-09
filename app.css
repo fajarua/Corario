@@ -135,6 +135,16 @@ svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 }
 .campo select { background-image: linear-gradient(45deg, transparent 50%, var(--tenue) 50%), linear-gradient(135deg, var(--tenue) 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 .campo textarea { min-height: 260px; resize: vertical; line-height: 1.5; }
+.campo textarea.acordes { min-height: 84px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 15px; flex: 1; }
+.caja-acordes {
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-size: calc(var(--tam-letra) * .8); line-height: 1.35;
+  background: var(--sup1); border: 1px solid var(--borde); border-radius: 14px; padding: 12px; margin: 4px 0 12px;
+  overflow-x: auto; white-space: pre;
+}
+.lista-no-cargadas { max-height: 40vh; overflow: auto; margin: 6px 0; padding: 0; list-style: none; }
+.lista-no-cargadas li { padding: 6px 0; border-bottom: 1px solid var(--borde); }
+.lista-no-cargadas small { display: block; color: var(--tenue); }
+.titulo-no-cargadas { color: var(--peligro); font-weight: 600; margin-top: 8px; }
 .campo.error input, .campo.error select, .campo.error textarea { border-color: var(--peligro); }
 .campo .nota { font-size: 12px; color: var(--tenue); }
 .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

@@ -1,6 +1,6 @@
 // Corario funciona sin internet: guarda la app y el catálogo en el teléfono.
 // Al publicar cambios, sube el número de VERSION para que los teléfonos descarguen lo nuevo.
-const VERSION = "corario-1.3.3";
+const VERSION = "corario-1.3.4";
 const ARCHIVOS = [
   "./", "index.html", "app.css", "app.js", "catalogo.json", "manifest.webmanifest",
   "apple-touch-icon.png", "icono-192.png", "icono-512.png", "icono-maskable-512.png",

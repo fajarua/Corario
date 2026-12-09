@@ -308,3 +308,6 @@ svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .aviso.ver { opacity: 1; transform: translate(-50%, 0); }
 .instalar { margin: 8px 16px; padding: 12px 14px; border-radius: 14px; background: var(--contenedor); color: var(--sobre-contenedor); font-size: 14px; display: flex; gap: 10px; align-items: center; }
 .instalar .info { flex: 1; }
+
+/* Estas pantallas definen su propio relleno: se repite el espacio de abajo para que la barra inferior no tape el final. */
+.pagina.detalle, .pagina.form, .pagina.acerca { padding-bottom: calc(var(--abajo) + 84px); }

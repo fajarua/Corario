@@ -311,3 +311,11 @@ svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 
 /* Estas pantallas definen su propio relleno: se repite el espacio de abajo para que la barra inferior no tape el final. */
 .pagina.detalle, .pagina.form, .pagina.acerca { padding-bottom: calc(var(--abajo) + 84px); }
+/* Canciones repetidas al cargar una base: casillas para elegir cuáles actualizar */
+.titulo-repetidas { font-weight: 600; color: var(--primario); margin: 12px 0 4px; }
+.fila-check { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; cursor: pointer; }
+.fila-check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--primario); flex: none; }
+.fila-check small { display: block; color: var(--tenue); font-size: 12px; }
+.fila-check.todas { font-weight: 600; border-bottom: 1px solid var(--borde, #ddd); }
+.lista-repetidas { list-style: none; padding: 0; margin: 0; max-height: 40vh; overflow: auto; }
+.nota-repetidas { font-size: 13px; color: var(--tenue); }

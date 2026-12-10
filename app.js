@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.3.5";
+const VERSION_APP = "1.3.6";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
@@ -1575,10 +1575,12 @@ function restaurar(texto) {
   // Nunca se borra nada: las canciones que el usuario creó y no vienen en el archivo se quedan intactas.
   // Se compara por título para no duplicar una canción que el usuario ya había agregado por su cuenta.
   const propias = canciones.filter(esMia).length;
-  const titulos = new Map(canciones.map(c => [paraBuscar(c.titulo), c.titulo]));
+  const titulos = new Map(canciones.map(c => [paraBuscar(c.titulo), c]));
+  const delArchivo = new Set();   // títulos que ya vinieron en este mismo archivo
   const favs = new Set(r.favoritas || []);
   let nuevas = 0, actualizadas = 0;
   const noCargadas = [];   // [título, motivo]
+  const repetidas = [];    // { nueva, local, motivo }: ya las tiene con otra versión; el usuario elige cuáles actualizar
   const difiere = (c, l) => ["titulo", "tono", "ritmo", "numero", "autor", "tipo", "temas", "link", "acordes"]
     .some(k => (c[k] ?? "") !== (l[k] ?? "")) || c.letra.trimEnd() !== (l.letra || "").trimEnd();
   for (const x of r.canciones) {
@@ -1593,11 +1595,13 @@ function restaurar(texto) {
     const local = porUuid(c.uuid);
     if (!local) {
       const clave = paraBuscar(c.titulo);
-      if (titulos.has(clave)) { noCargadas.push([c.titulo, `Ya tienes otra canción con el mismo título («${titulos.get(clave)}»)`]); continue; }
-      canciones.push(c); indexar(c); titulos.set(clave, c.titulo); nuevas++;
+      if (delArchivo.has(clave)) { noCargadas.push([c.titulo, "Viene repetida en el mismo archivo"]); continue; }
+      const otra = titulos.get(clave);
+      if (otra) { if (difiere(c, otra)) repetidas.push({ nueva: c, local: otra, motivo: `Ya tienes «${otra.titulo}» con otra letra o datos` }); continue; }
+      canciones.push(c); indexar(c); titulos.set(clave, c); delArchivo.add(clave); nuevas++;
     }
     else if (c.actualizado > (local.actualizado || 0)) { Object.assign(local, c, { favorita: local.favorita || c.favorita }); indexar(local); actualizadas++; }
-    else if (c.actualizado < (local.actualizado || 0) && difiere(c, local)) noCargadas.push([c.titulo, "La editaste en este teléfono después; se conservó tu versión"]);
+    else if (c.actualizado < (local.actualizado || 0) && difiere(c, local)) repetidas.push({ nueva: c, local, motivo: "La editaste en este teléfono después" });
   }
   canciones.forEach(c => { if (favs.has(c.uuid)) c.favorita = true; });
   mezclarHistorial(r.historial);
@@ -1610,20 +1614,53 @@ function restaurar(texto) {
   }
   guardarCanciones(); guardarListas();
   const firma = r.publicadoPor ? `Base enviada por ${r.publicadoPor}. ` : "";
-  const extra = (noCargadas.length ? ` ${noCargadas.length} no se pudieron cargar (mira el listado).` : "")
+  const extra = (repetidas.length ? ` ${repetidas.length} ya las tienes con otra versión: marca abajo las que quieres actualizar.` : "")
+    + (noCargadas.length ? ` ${noCargadas.length} no se pudieron cargar (mira el listado).` : "")
     + (propias ? ` Tus ${propias} canciones propias se conservaron.` : "");
-  return { ok: true, msg: `${firma}Cargado: ${nuevas} canciones nuevas, ${actualizadas} actualizadas y ${listasNuevas} listas.${extra}`, noCargadas };
+  return { ok: true, msg: `${firma}Cargado: ${nuevas} canciones nuevas, ${actualizadas} actualizadas y ${listasNuevas} listas.${extra}`, noCargadas, repetidas };
 }
 
-/** Aviso al terminar de cargar una base: resumen y listado de las canciones que no se pudieron cargar. */
+/** Reemplaza las canciones elegidas por la versión del archivo; se conservan su identificador, favorita, listas e historial. */
+function actualizarRepetidas(elegidas) {
+  for (const { nueva, local } of elegidas) {
+    Object.assign(local, nueva, { uuid: local.uuid, origen: local.origen, favorita: local.favorita || nueva.favorita });
+    indexar(local);
+  }
+  guardarCanciones();
+  return elegidas.length;
+}
+
+/** Aviso al terminar de cargar una base: resumen, las que ya tenía con otra versión (con casillas) y las que no se pudieron cargar. */
 function dialogoResultadoCarga(r, despues) {
-  const nc = r.noCargadas || [];
+  const nc = r.noCargadas || [], rep = r.repetidas || [];
   abrirDialogo(`<h3>${r.ok ? "Actualización terminada" : "No se pudo cargar"}</h3><p>${esc(r.msg)}</p>
+    ${rep.length ? `<div class="titulo-repetidas">Ya las tienes (${rep.length}). ¿Cuáles actualizo con la versión nueva?</div>
+      <label class="fila-check todas"><input type="checkbox" id="rTodas"> Marcar todas</label>
+      <ul class="lista-repetidas">${rep.map((x, i) => `<li><label class="fila-check"><input type="checkbox" data-i="${i}"><span>${esc(x.nueva.titulo)}<small>${esc(x.motivo)}</small></span></label></li>`).join("")}</ul>
+      <p class="nota-repetidas">Las que no marques quedan como las tienes. Tus favoritas, listas e historial no cambian.</p>` : ""}
     ${nc.length ? `<div class="titulo-no-cargadas">No se cargaron (${nc.length}):</div>
       <ul class="lista-no-cargadas">${nc.map(([t, m]) => `<li>${esc(t)}<small>${esc(m)}</small></li>`).join("")}</ul>` : ""}
-    <div class="pie">${nc.length ? `<button class="boton borde" id="rCopiar">Copiar listado</button>` : ""}<button class="boton" id="rOk">Aceptar</button></div>`, despues);
+    <div class="pie">${nc.length ? `<button class="boton borde" id="rCopiar">Copiar listado</button>` : ""}${rep.length
+      ? `<button class="boton borde" id="rMias">Dejar las mías</button><button class="boton" id="rActualizar" disabled>Actualizar</button>`
+      : `<button class="boton" id="rOk">Aceptar</button>`}</div>`, despues);
   if ($("#rCopiar")) $("#rCopiar").onclick = () => copiar("Canciones que no se cargaron:\n" + nc.map(([t, m]) => `• ${t} — ${m}`).join("\n"));
-  $("#rOk").onclick = cerrarDialogo;
+  if ($("#rOk")) $("#rOk").onclick = cerrarDialogo;
+  if (rep.length) {
+    const casillas = [...document.querySelectorAll(".lista-repetidas input")];
+    const contar = () => {
+      const n = casillas.filter(x => x.checked).length;
+      $("#rTodas").checked = n === casillas.length;
+      $("#rActualizar").disabled = !n; $("#rActualizar").textContent = n ? `Actualizar (${n})` : "Actualizar";
+    };
+    casillas.forEach(x => x.onchange = contar);
+    $("#rTodas").onchange = e => { casillas.forEach(x => x.checked = e.target.checked); contar(); };
+    $("#rMias").onclick = cerrarDialogo;
+    $("#rActualizar").onclick = () => {
+      const n = actualizarRepetidas(casillas.filter(x => x.checked).map(x => rep[+x.dataset.i]));
+      aviso(n === 1 ? "1 canción actualizada" : `${n} canciones actualizadas`);
+      cerrarDialogo();
+    };
+  }
 }
 
 /** Base de canciones publicada en GitHub, junto a esta app: se descarga y se carga sin borrar nada. */
@@ -2030,8 +2067,9 @@ const AYUDA = [
     "La forma más fácil: en la pestaña Respaldo toca «Actualizar desde la nube». Corario descarga la base más reciente.",
     "También la puede enviar al grupo de WhatsApp: abre el archivo, toca Compartir, elige «Guardar en Archivos» y en Respaldo toca «Restaurar o cargar base».",
     "Se agregan las canciones nuevas y se actualizan las corregidas. No se borra nada de lo tuyo.",
+    "Si la base trae canciones que ya tienes con otra versión (otra letra o datos, o que tú editaste), Corario te pregunta: marca con la casilla las que quieres actualizar y toca «Actualizar». «Dejar las mías» no cambia ninguna.",
     "Al terminar aparece un aviso con el resumen y el listado de las canciones que no se pudieron cargar, con el motivo (por ejemplo, ya tenías otra con el mismo título). «Copiar listado» lo copia para enviarlo.",
-    "Si tú cambiaste una canción después de que el administrador la editó, se conserva tu versión.",
+    "Al actualizar una canción así se conservan tu favorita, tus listas y el historial de esa canción.",
   ]],
   ["Cancionero en PDF", [
     "En la pestaña Respaldo, «Cancionero en PDF» crea un archivo con todas tus canciones en orden alfabético.",

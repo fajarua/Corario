@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.3.6";
+const VERSION_APP = "1.3.7";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
@@ -949,7 +949,7 @@ function pantallaEditar(uuid) {
   const todosTemas = [...new Set(canciones.flatMap(listaTemas))].sort((a, b) => a.localeCompare(b, "es"));
   const opts = (ops, val, vacio) => `<option value="">${vacio}</option>` + ops.map(o => `<option ${o === val ? "selected" : ""}>${esc(o)}</option>`).join("");
   app.innerHTML = barra(esNueva ? "Nueva canción" : "Editar canción", `<button class="icono" data-atras="#/" aria-label="Cancelar">${ico("cerrar")}</button>`,
-    `<button class="boton" id="guardar" style="margin-right:6px">Guardar</button>`) +
+    `${esNueva ? `<button class="boton borde" id="verificar" style="margin-right:6px">Verificar</button>` : ""}<button class="boton" id="guardar" style="margin-right:6px">Guardar</button>`) +
     `<main class="pagina form" style="padding-bottom:40px">
       <div class="campo" id="wTitulo"><label>Título <b>*</b></label><input id="eTitulo" value="${esc(c.titulo)}" autocapitalize="words" autocomplete="off"></div>
       <div id="parecidas"></div>
@@ -1001,6 +1001,22 @@ function pantallaEditar(uuid) {
         <small>Si es otra canción con nombre parecido, sigue llenando el formulario.</small></div>` : "";
     };
     $("#eTitulo").addEventListener("input", avisar);
+    // Botón Verificar: ¿ya hay una canción con este título exacto? (sin importar mayúsculas, tildes ni signos)
+    $("#verificar").onclick = () => {
+      const t = $("#eTitulo").value.trim();
+      if (!t) { aviso("Primero escribe el título"); $("#eTitulo").focus(); return; }
+      const iguales = canciones.filter(x => paraBuscar(x.titulo) === paraBuscar(t));
+      abrirDialogo(iguales.length
+        ? `<h3>Ya existe esta canción</h3><p>Ya tienes una canción con ese título. Tócala para verla; no hace falta crearla de nuevo.</p>
+          ${iguales.map(x => `<div class="item-lista" data-uuid="${esc(x.uuid)}"><div class="insignia">${esc((x.tono || "?").replace(" menor", "m"))}</div>
+            <div class="info"><div class="titulo">${esc(x.titulo)}</div><div class="sub">${esc([x.numero != null ? "Nº " + x.numero : null, x.ritmo].filter(Boolean).join(" · "))}</div></div>
+            <span class="ver">Ver</span></div>`).join("")}
+          <div class="pie"><button class="boton" id="vOk">Cerrar</button></div>`
+        : `<h3>✓ No existe</h3><p>No hay ninguna canción con el título «${esc(t)}». Puedes seguir llenando el formulario y guardarla.</p>
+          <div class="pie"><button class="boton" id="vOk">Seguir</button></div>`);
+      $("#vOk").onclick = cerrarDialogo;
+      document.querySelectorAll(".item-lista[data-uuid]").forEach(el => el.onclick = () => { cerrarDialogo(); ir("#/c/" + encodeURIComponent(el.dataset.uuid)); });
+    };
   }
   $("#eNumero").oninput = e => { if (e.target.value && !$("#eTipo").value) $("#eTipo").value = "Manantial"; };
   $("#buscarYT").onclick = () => window.open(youtube({ titulo: $("#eTitulo").value, autor: $("#eAutor").value }), "_blank");
@@ -1937,7 +1953,7 @@ function pantallaAjustes() {
     <a class="opcion" href="#/ayuda">${ico("ayuda")}<div class="info">Ayuda<small>Cómo usar cada función de Corario</small></div></a>
     <a class="opcion" href="#/acerca">${ico("info")}<div class="info">Acerca de Corario Abel<small>Versión, autor y contacto</small></div></a>
     <div class="caja"><button class="boton borde" id="restablecer">Restablecer apariencia</button></div>
-    <div class="version">Corario Abel ${VERSION_APP} para iPhone · © 2026 ${AUTOR.nombre}</div>
+    <div class="version">Corario Abel ${VERSION_APP} para iPhone y Android · © 2026 ${AUTOR.nombre}</div>
   </main>`;
   const cambiar = (cambio, repintar = true) => { Object.assign(pref, cambio); guardarPref(); aplicarTema(); if (repintar) { const y = scrollY; pantallaAjustes(); scrollTo(0, y); } };
   $$("[data-fondo]").forEach(b => b.onclick = () => cambiar({ fondo: +b.dataset.fondo }));
@@ -1999,6 +2015,7 @@ const AYUDA = [
   ["Agregar y editar canciones", [
     "Toca + en el listado para crear una canción, o el lápiz dentro de una canción para editarla.",
     "Al crear una canción son obligatorios el título, el tono, el ritmo y la letra; lo demás es opcional.",
+    "Antes de llenar todo, toca «Verificar» (arriba, junto a Guardar): te dice si ya hay una canción con ese mismo título.",
     "Mientras escribes el título, Corario te avisa si ya existe una canción igual o parecida. Tócala para verla antes de seguir llenando.",
     "Deja una línea en blanco entre estrofas: así se separan las pantallas al proyectar.",
     "En Link pega el enlace donde se puede escuchar o ver la canción. La lupa la busca en YouTube por ti.",
@@ -2126,7 +2143,7 @@ function pantallaAcerca() {
   app.innerHTML = barra("Acerca de Corario Abel", botonAtras()) + `<main class="pagina acerca">
     <div class="logo">${ico("nota")}</div>
     <h2>Corario Abel</h2>
-    <div style="color:var(--tenue)">Versión ${VERSION_APP} para iPhone</div>
+    <div style="color:var(--tenue)">Versión ${VERSION_APP} para iPhone y Android</div>
     <div class="tarjeta"><small>Creado por</small><div class="grande">${AUTOR.nombre}</div><div>${AUTOR.detalle}</div><div class="cita">${AUTOR.contacto}</div><div>${AUTOR.ciudad}</div></div>
     <div class="tarjeta"><small>Agradecimiento especial</small>
       <p style="color:var(--texto);font-size:16px">A Juan Sebastián Torres, por la idea inicial del proyecto.</p>

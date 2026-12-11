@@ -357,3 +357,5 @@ svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .transicion.igual { background: var(--sup2); color: var(--texto); }
 .seguidas .ver-acordes { display: inline-flex; align-items: center; gap: 6px; }
 .seguidas .ver-acordes svg { width: 18px; height: 18px; fill: currentColor; }
+.pasos { margin: 4px 0 8px; padding-left: 22px; font-size: 14px; line-height: 1.45; }
+.pasos li { margin-bottom: 6px; }

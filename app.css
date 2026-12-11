@@ -40,7 +40,7 @@ svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 /* Controles comunes */
 .caja { margin: 4px 16px; }
 .buscador { display: flex; align-items: center; gap: 8px; border: 1px solid var(--borde); border-radius: 28px; padding: 0 6px 0 14px; background: var(--fondo); }
-.buscador input { flex: 1; border: 0; outline: 0; background: none; padding: 13px 0; min-width: 0; font-size: 16px; }
+.buscador input { flex: 1; border: 0; outline: 0; background: none; padding: 19px 0; min-width: 0; font-size: 18px; }
 .buscador svg { color: var(--tenue); }
 .segmentos { display: flex; border: 1px solid var(--borde); border-radius: 22px; overflow: hidden; }
 .segmentos button { flex: 1; padding: 9px 2px; font-size: 14px; font-weight: 500; }
@@ -319,3 +319,41 @@ svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .fila-check.todas { font-weight: 600; border-bottom: 1px solid var(--borde, #ddd); }
 .lista-repetidas { list-style: none; padding: 0; margin: 0; max-height: 40vh; overflow: auto; }
 .nota-repetidas { font-size: 13px; color: var(--tenue); }
+
+/* Buscador más alto y micrófono para buscar por voz */
+.buscador { border-width: 1.5px; }
+.buscador > svg { width: 26px; height: 26px; }
+.microfono { color: var(--primario); width: 44px; height: 44px; }
+.microfono svg { width: 26px; height: 26px; }
+.microfono.oyendo { background: var(--peligro); color: #fff; animation: latido 1s ease-in-out infinite; }
+@keyframes latido { 50% { transform: scale(1.12); } }
+
+/* Canciones marcadas con el check */
+.marca { flex: none; width: 26px; height: 26px; margin-right: -4px; border: 2px solid var(--tenue); border-radius: 6px; display: grid; place-items: center; cursor: pointer; position: relative; }
+.marca::before { content: ""; position: absolute; inset: -12px; }   /* área de toque más grande */
+.marca.on { background: var(--primario); border-color: var(--primario); color: var(--sobre-primario); }
+.marca svg { width: 20px; height: 20px; fill: currentColor; }
+.cancion.marcada { background: var(--sup3); }
+.cancion.marcada.base { background: var(--contenedor); }
+.barra-marcas { display: flex; align-items: center; gap: 8px; margin: 6px 16px 2px; padding: 6px 6px 6px 12px; border-radius: 16px; background: var(--contenedor); color: var(--sobre-contenedor); }
+.barra-marcas > svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
+.barra-marcas b { flex: 1; font-size: 15px; }
+.barra-marcas .boton { padding: 8px 14px; }
+.aviso.con-accion { pointer-events: auto; display: flex; align-items: center; gap: 14px; text-align: left; }
+.aviso.con-accion button { background: none; color: #9ecaff; font-weight: 700; font-size: 15px; padding: 4px; }
+
+/* Letras seguidas */
+.atajos { position: sticky; z-index: 4; display: flex; gap: 6px; overflow-x: auto; padding: 4px 12px 8px; background: var(--fondo); border-bottom: 1px solid var(--sup3); scrollbar-width: none; }
+.atajos::-webkit-scrollbar { display: none; }
+.atajos button { flex: none; max-width: 230px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--borde); background: var(--fondo); font-size: 14px; }
+.seguida { padding-top: 8px; scroll-margin-top: 120px; }
+.seguida { border-bottom: 2px solid var(--primario); }
+.cabeza-seguida { display: flex; align-items: center; gap: 4px; }
+.cabeza-seguida .num { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--primario); color: var(--sobre-primario); font-weight: 700; margin-right: 6px; }
+.cabeza-seguida .info { flex: 1; min-width: 0; }
+.cabeza-seguida h2 { margin: 0 !important; }
+.tono-seguida { color: var(--primario); font-weight: 600; font-size: 14px; }
+.transicion { margin: 12px 0; padding: 8px 12px; border-radius: 12px; background: var(--contenedor); color: var(--sobre-contenedor); font-weight: 600; font-size: 14px; border-bottom: 0 !important; }
+.transicion.igual { background: var(--sup2); color: var(--texto); }
+.seguidas .ver-acordes { display: inline-flex; align-items: center; gap: 6px; }
+.seguidas .ver-acordes svg { width: 18px; height: 18px; fill: currentColor; }

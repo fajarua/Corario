@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.3.7";
+const VERSION_APP = "1.4.0";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
@@ -66,6 +66,9 @@ const P = {
   buscar: "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z",
   mas: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
   arriba: "M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z",
+  mic: "M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z",
+  palomita: "M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
+  libro: "M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z",
   izq: "M15.41 16.59 10.83 12l4.58-4.59L14 6l-6 6 6 6z",
   der: "M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z",
   bajar: "M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z",
@@ -116,8 +119,16 @@ const instalada = () => matchMedia("(display-mode: standalone)").matches || navi
 
 let tAviso;
 function aviso(t) {
-  const a = $("#aviso"); a.textContent = t; a.classList.add("ver");
+  const a = $("#aviso"); a.textContent = t; a.classList.remove("con-accion"); a.classList.add("ver");
   clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove("ver"), 2800);
+}
+/** Aviso con un botón (por ejemplo «Deshacer») que dura un poco más. */
+function avisoConAccion(t, boton, accion) {
+  const a = $("#aviso");
+  a.innerHTML = `<span>${esc(t)}</span><button>${esc(boton)}</button>`;
+  a.classList.add("ver", "con-accion");
+  a.querySelector("button").onclick = () => { a.classList.remove("ver", "con-accion"); clearTimeout(tAviso); accion(); };
+  clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove("ver", "con-accion"), 6000);
 }
 
 function hexARgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
@@ -267,9 +278,29 @@ function aplicarTema() {
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", aplicarTema);
 
 // ---------- Filtros y búsqueda ----------
-const FILTROS_INICIALES = { texto: "", coleccion: 0, favoritas: false, mias: false, tono: null, ritmo: null, tema: null, referencia: null, referenciaUuid: null };
+const FILTROS_INICIALES = { texto: "", coleccion: 0, favoritas: false, mias: false, tono: null, ritmo: null, tema: null, referencia: null, referenciaUuid: null, voz: false };
 let F = { ...FILTROS_INICIALES };
-const hayFiltro = () => JSON.stringify(F) !== JSON.stringify(FILTROS_INICIALES);
+const hayFiltro = () => JSON.stringify({ ...F, voz: false }) !== JSON.stringify(FILTROS_INICIALES);
+
+// ---------- Canciones marcadas con el check (para el culto) ----------
+// Suben al principio del listado en el orden en que se marcaron, y se ven seguidas en «Letras seguidas».
+let marcas = (() => { try { return JSON.parse(localStorage.getItem("corario-marcadas") || "[]"); } catch { return []; } })();
+const guardarMarcas = () => localStorage.setItem("corario-marcadas", JSON.stringify(marcas));
+const cancionesMarcadas = () => marcas.map(porUuid).filter(Boolean);
+function alternarMarca(u) { marcas = marcas.includes(u) ? marcas.filter(x => x !== u) : [...marcas, u]; guardarMarcas(); }
+function moverMarca(u, dir) {
+  const l = cancionesMarcadas().map(c => c.uuid), i = l.indexOf(u), j = i + dir;
+  if (i < 0 || j < 0 || j >= l.length) return;
+  [l[i], l[j]] = [l[j], l[i]]; marcas = l; guardarMarcas();
+}
+
+/** Semitonos de [de] a [a] (entre -5 y +6), o null si no se reconocen o uno es mayor y el otro menor. */
+function distanciaTonos(de, a) {
+  if (/ menor$/.test(de) !== / menor$/.test(a)) return null;
+  const pos = t => { const b = t.replace(/ menor$/, "").trim(); return NOTAS.indexOf(EQUIVALENTES[b] || b); };
+  const i = pos(de), j = pos(a); if (i < 0 || j < 0) return null;
+  const d = ((j - i) % 12 + 12) % 12; return d > 6 ? d - 12 : d;
+}
 const pasaColeccion = (c, col) => col === 1 ? esManantial(c) : col === 2 ? !esManantial(c) : true;
 
 /**
@@ -305,8 +336,13 @@ function verso(c, frase) {
   return null;
 }
 
-/** Listado principal. */
-function filtrar() { return filtrarCon(F); }
+/** Listado principal: las marcadas arriba (si no se está escribiendo una búsqueda), sin importar tono ni filtros. */
+function filtrar() {
+  const r = filtrarCon(F);
+  if (!marcas.length || F.texto.trim()) return r;
+  const s = new Set(marcas);
+  return [...cancionesMarcadas().map(c => ({ c, base: c.uuid === F.referenciaUuid })), ...r.filter(h => !s.has(h.c.uuid))];
+}
 
 /** Busca con unos filtros cualquiera (el listado principal o el armador de listas). */
 /**
@@ -317,10 +353,11 @@ function filtrar() { return filtrarCon(F); }
 function filtrarCon(F) {
   const frase = paraBuscar(F.texto);
   const num = /^\d+$/.test(F.texto.trim()) ? +F.texto.trim() : null;
-  let r = canciones.filter(c =>
+  const conFiltros = canciones.filter(c =>
     pasaColeccion(c, F.coleccion) && (!F.favoritas || c.favorita) && (!F.mias || esMia(c)) &&
-    (!F.tono || c.tono === F.tono) && (!F.ritmo || c.ritmo === F.ritmo) && (!F.tema || listaTemas(c).includes(F.tema)) &&
-    (!frase || (num !== null ? c.numero === num : contieneFrase(indice.get(c.uuid), frase))));
+    (!F.tono || c.tono === F.tono) && (!F.ritmo || c.ritmo === F.ritmo) && (!F.tema || listaTemas(c).includes(F.tema)));
+  let r = conFiltros.filter(c => !frase || (num !== null ? c.numero === num : contieneFrase(indice.get(c.uuid), frase)));
+  if (!r.length && F.voz && frase && num === null) return aproximada(conFiltros, frase);
   r.sort(F.coleccion === 1 ? (a, b) => (a.numero ?? 1e9) - (b.numero ?? 1e9) : (a, b) => a.titulo.localeCompare(b.titulo, "es"));
   let res = r.map(c => ({ c }));
   if (frase && num === null) {
@@ -337,6 +374,19 @@ function filtrarCon(F) {
     if (base) res = [{ c: base, base: true }, ...res.filter(h => h.c.uuid !== base.uuid)];
   }
   return res;
+}
+
+/**
+ * Búsqueda por voz cuando no hubo coincidencia exacta (el teléfono pudo oír una palabra distinta):
+ * las canciones que tienen la mayoría de las palabras dichas, las que más tienen primero.
+ */
+function aproximada(lista, frase) {
+  const palabras = [...new Set(frase.split(" ").filter(p => p.length > 2))];
+  if (!palabras.length) return [];
+  const minimo = Math.max(1, Math.ceil(palabras.length * 0.6));
+  return lista.map(c => ({ c, n: palabras.filter(p => contieneFrase(indice.get(c.uuid), p)).length }))
+    .filter(x => x.n >= minimo).sort((a, b) => b.n - a.n).slice(0, 40)
+    .map(({ c }) => ({ c, v: palabras.map(p => verso(c, p)).find(Boolean) || null }));
 }
 
 const filtrosMismoTono = (c, actual) =>
@@ -398,6 +448,7 @@ function render() {
     case "listas": pantallaListas(); break;
     case "lista": if (c === "armar") pantallaArmador(b); else pantallaLista(b); break;
     case "proyectar": pantallaProyectar(b, decodeURIComponent(c)); break;
+    case "seguidas": pantallaSeguidas(); break;
     case "importar": pantallaImportar(q.get("d")); break;
     case "historial": pantallaHistorial(); break;
     case "pantalla": pantallaPublico(); break;
@@ -733,6 +784,7 @@ function pantallaCanciones(restaurar = false) {
       <div class="caja buscador">${ico("buscar")}
         <input id="q" type="search" placeholder="Título, número o una frase de la letra" value="${esc(F.texto)}" autocomplete="off" enterkeyhint="search">
         <button class="mini" id="borrarQ" ${F.texto ? "" : "hidden"} aria-label="Borrar búsqueda">${ico("cerrar")}</button>
+        ${VOZ ? `<button class="mini microfono" id="voz" aria-label="Buscar por voz">${ico("mic")}</button>` : ""}
       </div>
       <div class="caja segmentos">${COLECCIONES.map((n, i) => `<button data-col="${i}" class="${F.coleccion === i ? "on" : ""}">${n}</button>`).join("")}</div>
       <div class="caja fila">
@@ -745,6 +797,7 @@ function pantallaCanciones(restaurar = false) {
         ${chipSel("fTema", "Tema", F.tema, temas)}
         <button class="btn-x" id="reiniciar" ${hayFiltro() ? "" : "disabled"} aria-label="Reiniciar búsqueda y filtros">${ico("cerrar")}</button>
       </div>
+      <div id="barraMarcas"></div>
       <div class="conteo" id="conteo"></div>
       <ul class="lista" id="lista"></ul>
     </main>
@@ -756,8 +809,9 @@ function pantallaCanciones(restaurar = false) {
   pintarListado();
   const q = $("#q");
   // Al buscar, volver arriba para que se vea la primera canción encontrada.
-  q.addEventListener("input", () => { F.texto = q.value; $("#borrarQ").hidden = !q.value; $("#reiniciar").disabled = !hayFiltro(); pintarListado(); window.scrollTo(0, 0); });
-  $("#borrarQ").onclick = () => { F.texto = ""; q.value = ""; $("#borrarQ").hidden = true; $("#reiniciar").disabled = !hayFiltro(); pintarListado(); };
+  q.addEventListener("input", () => { F.texto = q.value; F.voz = false; $("#borrarQ").hidden = !q.value; $("#reiniciar").disabled = !hayFiltro(); pintarListado(); window.scrollTo(0, 0); });
+  if ($("#voz")) $("#voz").onclick = () => escucharVoz(q);
+  $("#borrarQ").onclick = () => { F.texto = ""; F.voz = false; q.value = ""; $("#borrarQ").hidden = true; $("#reiniciar").disabled = !hayFiltro(); pintarListado(); };
   $$("[data-col]").forEach(b => b.onclick = () => { F.coleccion = +b.dataset.col; scrollCanciones = 0; pantallaCanciones(); });
   $("#fFav").onclick = () => { F.favoritas = !F.favoritas; pantallaCanciones(); };
   $("#fMias").onclick = () => { F.mias = !F.mias; pantallaCanciones(); };
@@ -777,20 +831,70 @@ function pantallaCanciones(restaurar = false) {
 function pintarListado() {
   const r = filtrar();
   $("#conteo").textContent = r.length === 1 ? "1 canción" : r.length + " canciones";
+  pintarBarraMarcas();
   const ul = $("#lista");
   if (!r.length) {
     ul.innerHTML = `<li class="vacio">${ico("buscar")}<p>No se encontraron canciones.<br>Prueba con otras palabras o toca la X para ver todas.</p></li>`;
     return;
   }
-  ul.innerHTML = filasHTML(r, c => c.favorita ? ico("estrella", "estrella") : "");
+  ul.innerHTML = filasHTML(r, c => c.favorita ? ico("estrella", "estrella") : "", false, true);
 }
 
-/** Filas del listado de canciones; [final] dibuja lo que va a la derecha de cada fila; [conHistorial] dice cuándo se cantó. */
-function filasHTML(r, final, conHistorial = false) {
+/** Barra de las marcadas: abrir las letras seguidas o desmarcarlas todas de un toque (con Deshacer). */
+function pintarBarraMarcas() {
+  const b = $("#barraMarcas"); if (!b) return;
+  const n = cancionesMarcadas().length;
+  b.innerHTML = !n ? "" : `<div class="barra-marcas">${ico("palomita")}<b>${n === 1 ? "1 marcada" : n + " marcadas"}</b>
+    <button class="enlace" id="desmarcar">Desmarcar</button>
+    <button class="boton" data-ir="#/seguidas">${ico("libro")}Letras</button></div>`;
+  if (!n) return;
+  $("#desmarcar").onclick = () => {
+    const antes = marcas; marcas = []; guardarMarcas();
+    try { navigator.vibrate?.(30); } catch { /* sin vibración */ }
+    pintarListado();
+    avisoConAccion(`Se desmarcaron ${antes.length}`, "Deshacer", () => { marcas = antes; guardarMarcas(); pintarListado(); });
+  };
+}
+
+// ---------- Búsqueda por voz ----------
+const VOZ = window.SpeechRecognition || window.webkitSpeechRecognition;
+let escuchando = null;
+function escucharVoz(q) {
+  if (escuchando) { escuchando.stop(); return; }
+  const r = new VOZ();
+  r.lang = "es-CO"; r.interimResults = false; r.maxAlternatives = 5;
+  const boton = $("#voz"), antes = q.placeholder;
+  const fin = () => { escuchando = null; boton?.classList.remove("oyendo"); q.placeholder = antes; };
+  r.onresult = e => {
+    const oidos = [...e.results[0]].map(a => a.transcript.trim()).filter(Boolean);
+    if (!oidos.length) return;
+    // De las opciones que entendió, se queda con la primera que encuentra alguna canción.
+    const elegido = oidos.find(t => filtrarCon({ ...F, texto: t, voz: false }).length) || oidos[0];
+    F.texto = elegido; F.voz = true; q.value = elegido;
+    $("#borrarQ").hidden = false; $("#reiniciar").disabled = false;
+    pintarListado(); window.scrollTo(0, 0);
+  };
+  r.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") aviso("Permite el micrófono para buscar por voz");
+    else if (e.error === "no-speech") aviso("No te escuché. Toca el micrófono y habla cerca del teléfono");
+    else if (e.error !== "aborted") aviso("No se pudo usar la voz en este navegador");
+  };
+  r.onend = fin;
+  try { r.start(); escuchando = r; boton?.classList.add("oyendo"); q.placeholder = "Escuchando… di el título o una frase"; }
+  catch { fin(); aviso("No se pudo usar la voz en este navegador"); }
+}
+
+/**
+ * Filas del listado de canciones; [final] dibuja lo que va a la derecha de cada fila; [conHistorial] dice cuándo se cantó;
+ * [conMarca] pone al frente el cuadrito para marcarla.
+ */
+function filasHTML(r, final, conHistorial = false, conMarca = false) {
   return r.map(({ c, v, base }) => {
     const sub = [c.numero != null ? "Nº " + c.numero : c.tipo, c.ritmo, c.autor].filter(Boolean).join(" · ");
     const ult = conHistorial ? ultimaVez(c.uuid) : "";
-    return `<li class="cancion ${base ? "base" : ""}" data-u="${esc(c.uuid)}">
+    const m = conMarca && marcas.includes(c.uuid);
+    return `<li class="cancion ${base ? "base" : ""} ${m ? "marcada" : ""}" data-u="${esc(c.uuid)}">
+      ${conMarca ? `<span class="marca ${m ? "on" : ""}" role="checkbox" aria-checked="${m}" aria-label="Marcar">${m ? ico("palomita") : ""}</span>` : ""}
       <div class="insignia">${esc((c.tono || "?").replace(" menor", "m"))}</div>
       <div class="info">${base ? `<div class="etiqueta-base">CANCIÓN BASE</div>` : ""}
         <div class="titulo">${esc(c.titulo)}</div>
@@ -806,6 +910,7 @@ function filasHTML(r, final, conHistorial = false) {
   let timer = null, x0 = 0, y0 = 0, largo = false, fila = null;
   const limpiar = () => { clearTimeout(timer); timer = null; fila?.classList.remove("presion"); };
   app.addEventListener("pointerdown", e => {
+    if (e.target.closest(".marca")) return;
     const li = e.target.closest(".cancion"); if (!li) return;
     fila = li; largo = false; x0 = e.clientX; y0 = e.clientY;
     li.classList.add("presion");
@@ -820,6 +925,11 @@ function filasHTML(r, final, conHistorial = false) {
   app.addEventListener("contextmenu", e => { if (e.target.closest(".cancion")) e.preventDefault(); });
   app.addEventListener("click", e => {
     const li = e.target.closest(".cancion"); if (!li) return;
+    if (e.target.closest(".marca")) {   // el cuadrito marca o desmarca, sin abrir la canción
+      alternarMarca(li.dataset.u);
+      try { navigator.vibrate?.(15); } catch { /* sin vibración */ }
+      pintarListado(); return;
+    }
     if (largo) { largo = false; return; }
     alTocarCancion(li.dataset.u);
   });
@@ -827,6 +937,90 @@ function filasHTML(r, final, conHistorial = false) {
 
 function revisarSubir() { const b = $("#subir"); if (b) b.classList.toggle("oculto", window.scrollY < 700); }
 window.addEventListener("scroll", revisarSubir, { passive: true });
+
+// ---------- Pantalla: Letras seguidas (las marcadas con el check) ----------
+/** "medio tono", "1 tono", "1 tono y medio"… a partir de semitonos. */
+function enTonos(s) {
+  const e = Math.floor(s / 2), medio = s % 2 === 1, pl = e > 1 ? "s" : "";
+  return e === 0 ? "medio tono" : medio ? `${e} tono${pl} y medio` : `${e} tono${pl}`;
+}
+/** Aviso entre dos canciones: si se queda en el mismo tono o cuánto sube o baja. */
+function transicionHTML(a, b) {
+  if (!a.tono || !b.tono) return "";
+  const d = distanciaTonos(a.tono, b.tono);
+  const [cls, txt] = d === 0 ? ["igual", `→ Sigue en el mismo tono (${b.tono})`]
+    : d === null ? ["", `→ Cambia de ${a.tono} a ${b.tono}`]
+    : d > 0 ? ["", `↗ Sube ${enTonos(d)}: de ${a.tono} a ${b.tono}`]
+    : ["", `↘ Baja ${enTonos(-d)}: de ${a.tono} a ${b.tono}`];
+  return `<div class="transicion ${cls}">${esc(txt)}</div>`;
+}
+
+/**
+ * Todas las canciones marcadas, una tras otra, para que quien dirige la alabanza las cante sin buscar.
+ * Arriba, un acceso rápido a cada una; entre canciones, el aviso de cambio de tono. La pantalla no se apaga.
+ */
+function pantallaSeguidas() {
+  const cs = cancionesMarcadas();
+  app.innerHTML = barra(`Letras seguidas (${cs.length})`, botonAtras(),
+    `<button class="icono" id="menosS" aria-label="Reducir letra"><b style="font-size:15px">A−</b></button>
+     <button class="icono" id="masS" aria-label="Aumentar letra"><b style="font-size:15px">A+</b></button>
+     <button class="icono" id="masOp" aria-label="Más opciones" ${cs.length ? "" : "disabled"}>${ico("menu")}</button>`) +
+    (!cs.length
+      ? `<main class="pagina"><div class="vacio">${ico("palomita")}<p>No hay canciones marcadas.<br><br>En el listado de Canciones toca el cuadrito al frente de cada canción para marcarla, y vuelve aquí.</p></div></main>`
+      : `<div class="atajos">${cs.map((c, i) => `<button data-ir-a="${i}">${i + 1}. ${esc(c.titulo)}${c.tono ? " · " + esc(c.tono.replace(" menor", "m")) : ""}</button>`).join("")}</div>
+      <main class="pagina detalle seguidas">${cs.map((c, i) => `
+        ${i ? transicionHTML(cs[i - 1], c) : ""}
+        <section class="seguida" id="s${i}" data-u="${esc(c.uuid)}">
+          <div class="cabeza-seguida"><span class="num">${i + 1}</span>
+            <div class="info"><h2>${esc(c.titulo)}</h2>
+              <div class="tono-seguida">${esc([c.tono && "Tono: " + c.tono, c.ritmo, c.numero != null && "Nº " + c.numero].filter(Boolean).join(" · "))}</div></div>
+            <button class="mini" data-mover="-1" ${i ? "" : "disabled"} aria-label="Subir en el orden">${ico("arriba")}</button>
+            <button class="mini" data-mover="1" ${i < cs.length - 1 ? "" : "disabled"} aria-label="Bajar en el orden">${ico("bajar")}</button>
+            <button class="mini" data-quitar aria-label="Desmarcar">${ico("cerrar")}</button>
+          </div>
+          ${c.acordes && !esLinkAcordes(c.acordes) ? `<button class="enlace ver-acordes">${ico("nota")}Ver acordes</button><pre class="caja-acordes" hidden>${esc(c.acordes)}</pre>` : ""}
+          <div class="letra">${esc(c.letra)}</div>
+        </section>`).join("")}
+      </main>`);
+  mantenerPantalla();
+  const tam = d => { pref.tamLetra = Math.min(36, Math.max(13, pref.tamLetra + d)); guardarPref(); aplicarTema(); };
+  $("#menosS").onclick = () => tam(-2);
+  $("#masS").onclick = () => tam(2);
+  if (!cs.length) return;
+  $(".atajos").style.top = $(".barra").offsetHeight + "px";   // queda pegado debajo de la barra
+  const repintar = () => { const y = scrollY; pantallaSeguidas(); scrollTo(0, y); };
+  $$("[data-ir-a]").forEach(b => b.onclick = () => {
+    const s = $("#s" + b.dataset.irA);
+    const alto = $(".barra").offsetHeight + $(".atajos").offsetHeight + 8;
+    window.scrollTo({ top: s.getBoundingClientRect().top + scrollY - alto, behavior: "smooth" });
+  });
+  $$(".seguida").forEach(s => {
+    const u = s.dataset.u;
+    s.querySelectorAll("[data-mover]").forEach(b => b.onclick = () => { moverMarca(u, +b.dataset.mover); repintar(); });
+    s.querySelector("[data-quitar]").onclick = () => { alternarMarca(u); repintar(); };
+    const va = s.querySelector(".ver-acordes");
+    if (va) va.onclick = () => {
+      const caja = s.querySelector(".caja-acordes"); caja.hidden = !caja.hidden;
+      va.innerHTML = ico("nota") + (caja.hidden ? "Ver acordes" : "Ocultar acordes");
+      if (!caja.hidden) ajustarAcordes(caja);
+    };
+  });
+  $("#masOp").onclick = () => menu(null, [
+    { icono: "proyectar", texto: "Proyectar estas canciones", accion: () => ir("#/proyectar/m/0") },
+    { icono: "agregarLista", texto: "Guardar como lista", nota: "Por ejemplo «Culto " + hoy() + "»", accion: () => {
+      abrirDialogo(`<h3>Guardar como lista</h3><div class="form" style="padding:0">
+        <div class="campo"><label>Nombre de la lista</label><input id="sgNombre" value="${esc("Culto " + hoy())}"></div></div>
+        <div class="pie"><button class="boton borde" id="sgNo">Cancelar</button><button class="boton" id="sgSi">Guardar</button></div>`);
+      $("#sgNo").onclick = cerrarDialogo;
+      $("#sgSi").onclick = () => {
+        const nombre = $("#sgNombre").value.trim(); if (!nombre) { aviso("Escribe un nombre"); return; }
+        listas.unshift({ id: Date.now(), nombre, fecha: hoy(), canciones: cancionesMarcadas().map(c => c.uuid), creada: Date.now() });
+        guardarListas(); cerrarDialogo(); aviso(`Lista «${nombre}» guardada`);
+      };
+    } },
+    { icono: "reloj", texto: "Marcarlas como cantadas hoy", accion: () => { marcarCantadas(cancionesMarcadas().map(c => c.uuid)); aviso("Anotadas en el historial de hoy"); } },
+  ]);
+}
 
 // ---------- Página de Facebook ----------
 const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61597178616953";
@@ -1291,6 +1485,7 @@ const puedeVentanaPublico = () => !!canalProy && !esIOS;
 function pantallaProyectar(tipo, id) {
   let cs = [];
   if (tipo === "c") cs = [porUuid(id)].filter(Boolean);
+  else if (tipo === "m") cs = cancionesMarcadas();   // las marcadas con el check, en su orden
   else { const l = listas.find(x => String(x.id) === String(id)); if (l) cs = cancionesDe(l); }
   const diapos = cs.flatMap(c => { const e = estrofas(c.letra); return e.map((t, i) => ({ uuid: c.uuid, titulo: c.titulo, parte: i + 1, total: e.length, texto: t })); });
   if (!diapos.length) { atras(); return; }
@@ -1988,6 +2183,25 @@ const AYUDA = [
     "No importan las tildes, las mayúsculas ni las comas: «jehova» encuentra «Jehová».",
     "Si escribes solo un número (por ejemplo 23), aparece el himno con ese número.",
     "Al escribir, el listado vuelve arriba solo, para que veas la primera canción encontrada.",
+  ]],
+  ["Buscar por voz", [
+    "Toca el micrófono 🎤 que está dentro de la barra de búsqueda y di el título o una frase de la canción, por ejemplo \"a donde me iré\". Mientras escucha, el micrófono se pone rojo.",
+    "El teléfono escribe lo que oyó y busca al instante. Si oyó una palabra distinta, Corario busca las canciones que tienen la mayoría de las palabras que dijiste.",
+    "Habla cerca del teléfono; en el culto, con la música alta, ayuda decir solo 3 o 4 palabras.",
+    "La primera vez el teléfono pide permiso para usar el micrófono: toca Permitir.",
+    "Funciona en Chrome (Android) y en Safari (iPhone). Si el micrófono no aparece, tu navegador no permite la búsqueda por voz; en el iPhone, si no funciona desde el ícono de la pantalla de inicio, ábrela en Safari.",
+  ]],
+  ["En el culto: marcar canciones y letras seguidas", [
+    "Cada canción del listado tiene un cuadrito ☐ al frente. Tócalo para marcarla: la canción sube al principio del listado, en el orden en que las vas marcando.",
+    "Así, mientras diriges, puedes bajar por el listado (por ejemplo después de mantener oprimida la canción base para ver su mismo tono y ritmo), marcar las que te sirven y con la flechita ↑ volver arriba: ahí están todas juntas.",
+    "Las marcadas se quedan arriba aunque cambies de tono con las flechas ◀ ▶ o cambies los filtros. Así puedes marcar canciones de varios tonos. (Mientras escribes una búsqueda no suben, para que veas lo que buscas.)",
+    "Para quitar una, toca otra vez su cuadrito y vuelve a su lugar en orden alfabético. Para quitarlas todas de un toque, usa «Desmarcar» en la barra de las marcadas; si fue sin querer, toca «Deshacer».",
+    "El botón «Letras» abre las LETRAS SEGUIDAS: todas las canciones marcadas una tras otra, para que quien dirige cante sin buscar. La pantalla no se apaga mientras está abierta.",
+    "Arriba hay un acceso rápido con el número, el título y el tono de cada una: tócalo y salta a esa canción.",
+    "Entre una canción y la siguiente aparece el aviso del tono: «Sigue en el mismo tono» o «Sube 1 tono: de Sol a La», para que los músicos estén listos.",
+    "Con ↑ ↓ cambias el orden de una canción y con la X la desmarcas, sin salir de ahí. Si tiene acordes escritos, «Ver acordes» los muestra.",
+    "En el menú ⋮: proyectar las marcadas, guardarlas como una lista (por ejemplo «Culto 10 dic 2026») o anotarlas como cantadas hoy.",
+    "Las marcas se guardan aunque cierres la app: puedes prepararlas antes del culto.",
   ]],
   ["Manantial, Cristianas y Todas", [
     "Los tres botones debajo de la búsqueda separan el compilatorio Manantial (las canciones con número) de las demás canciones cristianas.",

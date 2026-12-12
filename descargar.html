@@ -56,6 +56,10 @@
   ol { padding-left: 22px; margin: 10px 0 0; }
   ol li { margin: 6px 0; }
   .nota { color: var(--tenue); font-size: 14px; margin: 8px 0 0; }
+  .opcion { margin: 18px 0 0; font-size: 17px; color: var(--primario); }
+  .opcion span { display: block; font-size: 13px; font-weight: 500; color: var(--tenue); }
+  .opcion + .boton { margin-top: 10px; }
+  #android .opcion:nth-of-type(2) { border-top: 1px solid var(--borde); padding-top: 16px; margin-top: 20px; }
   .aviso {
     background: var(--aviso); border: 1px solid #e8cf8a; border-radius: 14px; padding: 12px 14px; margin-bottom: 16px;
     font-size: 15px;
@@ -87,16 +91,31 @@
     <section class="tarjeta" id="android">
       <span class="tuyo" hidden>Tu teléfono</span>
       <h2><svg viewBox="0 0 24 24"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.4 11.4 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>Android</h2>
-      <a class="boton" href="https://github.com/fajarua/Corario/releases/latest/download/Corario-Abel.apk">
-        <svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>Descargar para Android
+      <h3 class="opcion">Opción 1: desde Chrome <span>la más fácil · se actualiza sola</span></h3>
+      <a class="boton" href="./">
+        <svg viewBox="0 0 24 24"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>Abrir Corario Abel
       </a>
       <ol>
-        <li>Toca <b>Descargar para Android</b>. Si el teléfono pregunta, toca <b>Descargar de todas formas</b>.</li>
+        <li>Abre esta página con <b>Chrome</b> y toca <b>Abrir Corario Abel</b>.</li>
+        <li>Toca el menú <b>⋮</b> (los tres puntos de arriba a la derecha).</li>
+        <li>Elige <b>Agregar a pantalla principal</b> (en algunos teléfonos dice <b>Instalar app</b>) y luego <b>Agregar</b> o <b>Instalar</b>.</li>
+        <li>Corario Abel queda con su ícono, como una app más. Después de abrirla una vez con internet, funciona sin conexión.</li>
+        <li id="paso-nube">Ya instalada, ve a la pestaña <b>Respaldo</b> (abajo a la derecha), busca <b>Nube: base de canciones</b> y toca <b>Actualizar desde la nube</b> para tener las canciones nuevas.</li>
+      </ol>
+
+      <h3 class="opcion">Opción 2: instalar el APK <span>la app completa para Android</span></h3>
+      <a class="boton secundario" href="https://github.com/fajarua/Corario/releases/latest/download/Corario-Abel.apk">
+        <svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>Descargar el APK
+      </a>
+      <p class="nota" style="margin-top:4px">Descárgalo e instálalo <b>con toda confianza</b>: Android te pedirá varios permisos porque la app no viene de Play Store.</p>
+      <ol>
+        <li>Toca <b>Descargar el APK</b>. Si el teléfono pregunta, toca <b>Descargar de todas formas</b>.</li>
         <li>Abre el archivo <b>Corario-Abel.apk</b> desde la notificación o desde la app <b>Archivos › Descargas</b>.</li>
         <li>Si te pide permiso para <b>instalar apps desconocidas</b>, actívalo para Chrome (o la app desde donde lo abriste) y vuelve atrás.</li>
         <li>Toca <b>Instalar</b>. Si aparece Play Protect, toca <b>Más detalles › Instalar de todas formas</b>.</li>
+        <li>Luego haz lo mismo del <b>paso 5</b>: pestaña <b>Respaldo</b> › <b>Nube: base de canciones</b> › <b>Actualizar desde la nube</b>.</li>
       </ol>
-      <p class="nota">¿Ya tienes Corario Abel? Descarga e instala encima para actualizar: no pierdes tus canciones, listas ni favoritas.</p>
+      <p class="nota">¿Ya tienes el APK? Las versiones nuevas te avisan solas dentro de la app: no pierdes tus canciones, listas ni favoritas.</p>
     </section>
 
     <section class="tarjeta" id="iphone">
@@ -109,9 +128,10 @@
         <li>Abre esta página en <b>Safari</b> (el navegador de la brújula azul).</li>
         <li>Toca <b>Abrir Corario Abel</b>.</li>
         <li>Toca el botón <b>Compartir</b> <svg class="icono-compartir" viewBox="0 0 24 24"><path d="M16 5l-1.42 1.42-1.59-1.59V16h-1.98V4.83L9.42 6.42 8 5l4-4 4 4zm4 5v11c0 1.1-.9 2-2 2H6a2 2 0 0 1-2-2V10c0-1.11.89-2 2-2h3v2H6v11h12V10h-3V8h3a2 2 0 0 1 2 2z"/></svg> (abajo en el centro, o arriba en el iPad).</li>
-        <li>Elige <b>Agregar a pantalla de inicio</b> y toca <b>Agregar</b>.</li>
+        <li>Elige <b>Agregar a pantalla de inicio</b> y toca <b>Agregar</b>. Aparece el ícono de Corario Abel como una app más.</li>
+        <li>Ya instalada, ve a la pestaña <b>Respaldo</b> (abajo a la derecha), busca <b>Nube: base de canciones</b> y toca <b>Actualizar desde la nube</b> para tener las canciones nuevas.</li>
       </ol>
-      <p class="nota">Aparece el ícono de Corario Abel como una app más. Funciona sin internet y se actualiza sola.</p>
+      <p class="nota">Después de abrirla una vez con internet, funciona sin conexión y se actualiza sola.</p>
     </section>
   </div>
 

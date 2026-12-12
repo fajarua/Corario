@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.4.1";
+const VERSION_APP = "1.4.3";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
@@ -861,27 +861,45 @@ const VOZ = window.SpeechRecognition || window.webkitSpeechRecognition;
 let escuchando = null, finEscucha = null;
 
 /** Cuando el navegador no deja usar la voz: cómo darle permiso, y el micrófono del teclado, que siempre funciona. */
-function ayudaMicrofono(q, servicio) {
+function ayudaMicrofono(q, servicio, codigo = "", sitio = "") {
   const pasos = esIOS
     ? `<p><b>En el iPhone:</b></p><ol class="pasos">
         <li>Ajustes › <b>Safari</b> › <b>Micrófono</b> › elige <b>Permitir</b> (o Preguntar).</li>
         <li>Ajustes › General › <b>Teclado</b> › activa <b>Dictado</b> (la voz de Safari usa el dictado de Apple).</li>
         <li>Si abriste Corario desde el ícono de la pantalla de inicio y aún no funciona, ábrela en <b>Safari</b>: ahí la voz sí trabaja.</li></ol>`
-    : `<p><b>En Android (Chrome):</b></p><ol class="pasos">
-        <li>Toca el <b>candado</b> o el ícono junto a la dirección › <b>Permisos</b> › <b>Micrófono</b> › <b>Permitir</b>.</li>
-        <li>Si la instalaste en la pantalla de inicio: mantén oprimido el ícono de Corario › <b>Información de la app</b> › <b>Permisos</b> › <b>Micrófono</b> › Permitir.</li>
-        <li>Mejor aún: instala la app de Android (APK), que usa la voz de Google sin pedir nada.</li></ol>`;
+    : `<p><b>En Android (Chrome):</b> además del permiso del teléfono, Chrome guarda un permiso <b>para cada página</b>${sitio === "denied" ? ", y el de Corario está <b>bloqueado</b>" : ""}. Para activarlo:</p><ol class="pasos">
+        <li>Abre <b>Chrome</b> › menú <b>⋮</b> › <b>Configuración</b> › <b>Configuración de sitios</b> › <b>Micrófono</b>.</li>
+        <li>Arriba, el micrófono debe estar activado. Abajo, en <b>Bloqueados</b>, busca <b>fajarua.github.io</b>, tócalo y elige <b>Permitir</b>.</li>
+        <li>Si la abres desde el ícono de la pantalla de inicio: mantén oprimido el ícono › <b>Información de la app</b> › busca <b>Configuración del sitio</b> o <b>Permisos</b> › Micrófono › Permitir.</li>
+        <li>Cierra Corario y ábrelo otra vez.</li></ol>
+      <p>O usa la app de Android (APK): su voz funciona sin estos permisos.</p>`;
   abrirDialogo(`<h3>${servicio && esIOS ? "La voz está desactivada" : "Falta el permiso del micrófono"}</h3>
     <p><b>Lo más rápido:</b> toca «Usar el teclado» y luego el <b>micrófono 🎤 del teclado</b>. Lo que digas se escribe en el buscador y la canción aparece al instante.</p>
     ${pasos}
+    ${codigo ? `<p class="codigo-error">Código para Claude: ${esc(codigo)}${sitio ? " · permiso del sitio: " + esc(sitio) : ""}</p>` : ""}
     <div class="pie"><button class="boton borde" id="micCerrar">Cerrar</button><button class="boton" id="micTeclado">Usar el teclado</button></div>`);
   $("#micCerrar").onclick = cerrarDialogo;
   $("#micTeclado").onclick = () => { cerrarDialogo(); q.focus(); q.select(); };
 }
 
-function escucharVoz(q) {
+/** Estado del permiso del micrófono para esta página: "granted", "denied", "prompt" o "" si no se sabe. */
+async function permisoMicrofono() {
+  try { return (await navigator.permissions.query({ name: "microphone" })).state; } catch { return ""; }
+}
+
+async function escucharVoz(q) {
   // Un segundo toque detiene la escucha (y nunca deja el micrófono trabado).
   if (escuchando) { try { escuchando.abort(); } catch { /* ya terminó */ } finEscucha?.(); return; }
+  // En Android, antes de escuchar se pide el permiso de la página (así Chrome muestra «Permitir»).
+  let sitio = "";
+  if (!esIOS) {
+    sitio = await permisoMicrofono();
+    if (sitio === "denied") { ayudaMicrofono(q, false, "permiso bloqueado", sitio); return; }
+    if (sitio === "prompt" && navigator.mediaDevices?.getUserMedia) {
+      try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(p => p.stop()); }
+      catch (e) { ayudaMicrofono(q, false, e.name || "sin permiso", await permisoMicrofono()); return; }
+    }
+  }
   const r = new VOZ();
   r.lang = "es-CO"; r.interimResults = false; r.maxAlternatives = 5;
   const boton = $("#voz"), antes = q.placeholder;
@@ -903,17 +921,16 @@ function escucharVoz(q) {
   r.onerror = e => {
     // Algunos navegadores (sobre todo el iPhone) no avisan que terminó después de un error: se libera aquí mismo.
     fin();
-    if (e.error === "not-allowed" || e.error === "service-not-allowed") ayudaMicrofono(q, e.error === "service-not-allowed");
-    else if (e.error === "no-speech") aviso("No te escuché. Toca el micrófono y habla cerca del teléfono");
+    if (e.error === "no-speech") aviso("No te escuché. Toca el micrófono y habla cerca del teléfono");
     else if (e.error === "network") aviso("La voz necesita internet. Revisa la conexión o usa el micrófono del teclado");
-    else if (e.error !== "aborted") ayudaMicrofono(q, true);
+    else if (e.error !== "aborted") permisoMicrofono().then(s => ayudaMicrofono(q, e.error !== "not-allowed", e.error, s));
   };
   r.onend = fin;
   try {
     r.start(); escuchando = r; boton?.classList.add("oyendo"); q.placeholder = "Escuchando… di el título o una frase";
     // Seguro: si en 12 segundos no pasó nada, se suelta el micrófono.
     reloj = setTimeout(() => { try { r.abort(); } catch { /* nada */ } fin(); }, 12000);
-  } catch { fin(); ayudaMicrofono(q, true); }
+  } catch (e) { fin(); ayudaMicrofono(q, true, e?.name || "no arrancó", sitio); }
 }
 
 /**

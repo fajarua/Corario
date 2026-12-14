@@ -4,10 +4,10 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.4.3";
+const VERSION_APP = "1.4.4";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
-const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", ciudad: "Bucaramanga-Colombia" };
+const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
 
 // ---------- Constantes musicales ----------
 const NOTAS = ["Do", "Do#", "Re", "Mib", "Mi", "Fa", "Fa#", "Sol", "Lab", "La", "Sib", "Si"];
@@ -714,6 +714,30 @@ const QR = (() => {
   }
   return { crear, svg };
 })();
+
+// ---------- Compartir la app ----------
+const URL_DESCARGA = "https://fajarua.github.io/Corario/descargar.html";
+const MENSAJE_INVITACION = "Te comparto Corario Abel 🎵, la app de canciones para alabar: buscar, organizar, proyectar y compartir. " +
+  "Gratis y sin anuncios, para Android y iPhone.\n\nDescárgala aquí: " + URL_DESCARGA;
+
+/** Código QR para que la otra persona lo escanee con la cámara, o el enlace por WhatsApp, otra app o copiado. */
+function dialogoCompartirApp() {
+  abrirDialogo(`<h3>Compartir Corario Abel</h3>
+    <p>¿La tiene a tu lado? Que apunte la cámara de su teléfono a este código:</p>
+    <div class="caja-qr">${QR.svg(URL_DESCARGA)}</div>
+    <p class="enlace-descarga">fajarua.github.io/Corario/descargar.html</p>
+    <p>O envíale el enlace:</p>
+    <div class="botones-compartir">
+      <button class="boton" id="caWhats">${ico("chat")}Enviar por WhatsApp</button>
+      <button class="boton tonal" id="caOtra">${ico("compartir")}Otra app</button>
+      <button class="boton borde" id="caCopiar">${ico("copiar")}Copiar el enlace</button>
+    </div>
+    <div class="pie"><button class="boton borde" id="caCerrar">Cerrar</button></div>`);
+  $("#caWhats").onclick = () => whatsapp(MENSAJE_INVITACION);
+  $("#caOtra").onclick = () => compartirSistema(MENSAJE_INVITACION);
+  $("#caCopiar").onclick = () => copiar(MENSAJE_INVITACION);
+  $("#caCerrar").onclick = cerrarDialogo;
+}
 
 function dialogoQR(titulo, enlace) {
   const s = QR.svg(enlace);
@@ -2194,12 +2218,14 @@ function pantallaAjustes() {
       <div class="vista-previa" style="background:${est.f};color:${est.t};font-family:${fu.familia};font-weight:${fu.peso};font-style:${pref.cursiva ? "italic" : "normal"}">Cuán grande es Él,<br>su amor nos demostró,<br>nos ha perdonado</div>
     </div>
     <div class="separador"></div>
+    <button class="opcion" id="compartirApp">${ico("compartir")}<div class="info">Compartir Corario Abel<small>Código QR o enlace para que otros la instalen</small></div></button>
     <a class="opcion" href="#/ayuda">${ico("ayuda")}<div class="info">Ayuda<small>Cómo usar cada función de Corario</small></div></a>
     <a class="opcion" href="#/acerca">${ico("info")}<div class="info">Acerca de Corario Abel<small>Versión, autor y contacto</small></div></a>
     <div class="caja"><button class="boton borde" id="restablecer">Restablecer apariencia</button></div>
     <div class="version">Corario Abel ${VERSION_APP} para iPhone y Android · © 2026 ${AUTOR.nombre}</div>
   </main>`;
   const cambiar = (cambio, repintar = true) => { Object.assign(pref, cambio); guardarPref(); aplicarTema(); if (repintar) { const y = scrollY; pantallaAjustes(); scrollTo(0, y); } };
+  $("#compartirApp").onclick = dialogoCompartirApp;
   $$("[data-fondo]").forEach(b => b.onclick = () => cambiar({ fondo: +b.dataset.fondo }));
   $$("[data-paleta]").forEach(b => b.onclick = () => cambiar({ paleta: +b.dataset.paleta }));
   $$("[data-estilo]").forEach(b => b.onclick = () => cambiar({ proyeccion: +b.dataset.estilo }));
@@ -2364,7 +2390,8 @@ const AYUDA = [
     "Al final de esta ayuda está el botón para abrirla.",
     "Cuando creas una canción, Corario te pregunta si la quieres compartir allí: copia la canción con su código y abre la página para que la pegues en una publicación.",
     "Para agregar una canción que viste en la página, copia el texto completo de la publicación y en Corario toca Importar.",
-    "Para invitar a alguien a instalar Corario Abel, envíale este link: fajarua.github.io/Corario/descargar.html. Reconoce si su teléfono es Android o iPhone y le explica cómo instalarla.",
+    "¿A alguien le gustó Corario Abel? En Ajustes › Compartir Corario Abel (o en Acerca de) aparece un código QR: si la persona está a tu lado, que apunte la cámara de su teléfono al código y se le abre la página para instalarla.",
+    "En esa misma ventana puedes enviarle el enlace por WhatsApp, por otra app o copiarlo: fajarua.github.io/Corario/descargar.html. La página reconoce si su teléfono es Android o iPhone y le explica cómo instalarla.",
     "Para actualizar la app no hace falta ese link: mira «Actualizar la app» en esta ayuda.",
   ]],
   ["Actualizar la app", [
@@ -2409,7 +2436,7 @@ function pantallaAcerca() {
     <div class="logo">${ico("nota")}</div>
     <h2>Corario Abel</h2>
     <div style="color:var(--tenue)">Versión ${VERSION_APP} para iPhone y Android</div>
-    <div class="tarjeta"><small>Creado por</small><div class="grande">${AUTOR.nombre}</div><div>${AUTOR.detalle}</div><div class="cita">${AUTOR.contacto}</div><div>${AUTOR.ciudad}</div></div>
+    <div class="tarjeta"><small>Creado por</small><div class="grande">${AUTOR.nombre}</div><div>${AUTOR.detalle}</div><div class="cita">${AUTOR.contacto}</div><div><a class="cita" href="mailto:${AUTOR.correo}?subject=Corario%20Abel">${AUTOR.correo}</a></div><div>${AUTOR.ciudad}</div></div>
     <div class="tarjeta"><small>Agradecimiento especial</small>
       <p style="color:var(--texto);font-size:16px">A Juan Sebastián Torres, por la idea inicial del proyecto.</p>
       <p style="color:var(--texto);font-size:16px">A Cristian Fuentes, por su arduo trabajo en las primeras versiones del Cancionero.</p></div>
@@ -2425,9 +2452,11 @@ function pantallaAcerca() {
         <ul>${ABEL.puntos.map(([t, x]) => `<li><b>${t}:</b> ${x}</li>`).join("")}</ul>
       </div>
     </div>
+    <button class="boton" id="compartirAcerca">${ico("compartir")}Compartir Corario Abel</button>
     <div class="lema">App sin ánimo de lucro, solo amor por servir a Jesús.</div>
     <div class="legal">© 2026 ${AUTOR.nombre}. Todos los derechos reservados sobre la aplicación.<br>Las letras de las canciones pertenecen a sus respectivos autores.</div>
   </main>`;
+  $("#compartirAcerca").onclick = dialogoCompartirApp;
   // La lupa muestra u oculta el texto de Abel.
   $("#abel").onclick = () => {
     const c = $("#cuerpoAbel"), abrir = c.hidden;

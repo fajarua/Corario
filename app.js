@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.4.4";
+const VERSION_APP = "1.4.5";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -2439,7 +2439,7 @@ function pantallaAcerca() {
     <div class="tarjeta"><small>Creado por</small><div class="grande">${AUTOR.nombre}</div><div>${AUTOR.detalle}</div><div class="cita">${AUTOR.contacto}</div><div><a class="cita" href="mailto:${AUTOR.correo}?subject=Corario%20Abel">${AUTOR.correo}</a></div><div>${AUTOR.ciudad}</div></div>
     <div class="tarjeta"><small>Agradecimiento especial</small>
       <p style="color:var(--texto);font-size:16px">A Juan Sebastián Torres, por la idea inicial del proyecto.</p>
-      <p style="color:var(--texto);font-size:16px">A Cristian Fuentes, por su arduo trabajo en las primeras versiones del Cancionero.</p></div>
+      <p style="color:var(--texto);font-size:16px">A Cristian Fuentes, por su arduo trabajo en programación de las primeras versiones del Cancionero.</p></div>
     <div class="versiculo">«Todo lo puedo en Cristo que me fortalece.»</div>
     <div class="cita">Filipenses 4:13</div>
     <div class="separador" style="width:100%"></div>

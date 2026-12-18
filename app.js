@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.4.5";
+const VERSION_APP = "1.4.6";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -232,7 +232,7 @@ async function actualizarCatalogo() {
     const nueva = desdeCatalogo(it), existe = mapa.get(nueva.uuid);
     if (!existe) canciones.push(nueva);
     // Solo se reemplazan las del catálogo que nadie ha tocado (ni el usuario ni una base del grupo).
-    else if (existe.origen === "catalogo" && !(existe.actualizado > 0)) Object.assign(existe, nueva, { favorita: existe.favorita });
+    else if (existe.origen === "catalogo" && !(existe.actualizado > 0) && !existe.inmodificable) Object.assign(existe, nueva, { favorita: existe.favorita });
   }
   guardarCanciones();
   localStorage.setItem(K.cat, String(VERSION_CATALOGO));
@@ -1136,6 +1136,7 @@ function pantallaDetalle(uuid) {
         ${c.numero != null ? `<span class="dato">Nº ${c.numero}</span>` : ""}
         ${c.tipo ? `<span class="dato">${esc(c.tipo)}</span>` : ""}
         ${c.autor ? `<span class="dato">${esc(c.autor)}</span>` : ""}
+        ${c.inmodificable ? `<span class="dato">🔒 Inmodificable</span>` : ""}
       </div>
       ${temas.length ? `<div class="datos">${temas.map(t => `<span class="dato" style="background:none;border:1px solid var(--borde)">${esc(t)}</span>`).join("")}</div>` : ""}
       <div class="historial-cancion">${ico("reloj")}<span>${esc(resumenHistorial(c.uuid) || "Aún no está en tu historial")}</span>
@@ -1242,6 +1243,8 @@ function pantallaEditar(uuid) {
       <div class="campo" id="wLetra"><label>Letra <b>*</b></label>
         <textarea id="eLetra" placeholder="Deja una línea en blanco entre estrofas">${esc(c.letra)}</textarea>
         <span class="nota" id="nEstrofas"></span></div>
+      <label class="fila-check inmodificable"><input type="checkbox" id="eFija" ${c.inmodificable ? "checked" : ""}>
+        <span><b>🔒 Inmodificable</b><small>Las actualizaciones de la base de canciones no tocarán esta canción: se queda tal como la dejes.</small></span></label>
     </main>`;
   const eTemas = $("#eTemas");
   const pintarChips = () => {
@@ -1298,6 +1301,7 @@ function pantallaEditar(uuid) {
       tipo: v("#eTipo") || null, autor: v("#eAutor") || null, link: v("#eLink") || null,
       acordes: $("#eAcordes").value.replace(/\s+$/, "") || null,
       temas: v("#eTemas").split(",").map(t => t.trim()).filter(Boolean).join(", "), letra: $("#eLetra").value.replace(/\s+$/, ""),
+      inmodificable: $("#eFija").checked,
     };
     const faltan = [];
     const marca = (id, mal, nombre) => { $(id).classList.toggle("error", mal); if (mal) faltan.push(nombre); };
@@ -1830,6 +1834,7 @@ async function exportarRespaldo() {
     canciones: mias.map(c => ({
       uuid: c.uuid, titulo: c.titulo, numeroHimnario: c.numero, autor: c.autor, etiqueta: c.etiqueta, tipo: c.tipo, tono: c.tono || "",
       ritmo: c.ritmo, temas: c.temas || "", letra: c.letra, link: c.link, acordes: c.acordes || null, origen: c.origen, publica: false, actualizado: c.actualizado || 0,
+      inmodificable: !!c.inmodificable,
     })),
     favoritas: canciones.filter(c => c.favorita).map(c => c.uuid),
     listas: listas.map(l => ({ nombre: l.nombre, fecha: l.fecha, canciones: l.canciones.join(","), creada: l.creada })),
@@ -1852,7 +1857,7 @@ async function exportarRespaldo() {
 }
 
 /** Mezcla un respaldo o la base del grupo con lo que hay en el teléfono, sin borrar nada (igual que Android). */
-function restaurar(texto) {
+function restaurar(texto, opciones = {}) {
   let r;
   try { r = JSON.parse(texto); } catch { return { ok: false, msg: "Ese archivo no es un respaldo de Corario" }; }
   if (!r || r.app !== "Corario" || !Array.isArray(r.canciones)) return { ok: false, msg: "Ese archivo no es un respaldo de Corario" };
@@ -1863,6 +1868,10 @@ function restaurar(texto) {
   const delArchivo = new Set();   // títulos que ya vinieron en este mismo archivo
   const favs = new Set(r.favoritas || []);
   let nuevas = 0, actualizadas = 0;
+  // Canciones marcadas «Inmodificable»: ninguna base ni respaldo las cambia. La marca solo viaja en un respaldo
+  // personal; en una base del grupo o de la nube se ignora, para que a nadie le lleguen canciones bloqueadas.
+  const esBase = !!opciones.base || !!r.publicadoPor;
+  const protegidas = new Set();
   const noCargadas = [];   // [título, motivo]
   const repetidas = [];    // { nueva, local, motivo }: ya las tiene con otra versión; el usuario elige cuáles actualizar
   const difiere = (c, l) => ["titulo", "tono", "ritmo", "numero", "autor", "tipo", "temas", "link", "acordes"]
@@ -1875,12 +1884,15 @@ function restaurar(texto) {
       uuid: x.uuid, titulo: x.titulo, numero: x.numeroHimnario ?? null, autor: x.autor ?? null, etiqueta: x.etiqueta ?? null, tipo: x.tipo ?? null,
       tono: x.tono || "", ritmo: x.ritmo ?? null, temas: x.temas || "", letra: x.letra, link: x.link ?? null, acordes: x.acordes ?? null,
       origen: x.origen || "propia", favorita: favs.has(x.uuid), actualizado: x.actualizado || 0,
+      inmodificable: !esBase && !!x.inmodificable,
     };
     const local = porUuid(c.uuid);
+    if (local && local.inmodificable) { if (difiere(c, local)) protegidas.add(local.uuid); continue; }
     if (!local) {
       const clave = paraBuscar(c.titulo);
       if (delArchivo.has(clave)) { noCargadas.push([c.titulo, "Viene repetida en el mismo archivo"]); continue; }
       const otra = titulos.get(clave);
+      if (otra && otra.inmodificable) { if (difiere(c, otra)) protegidas.add(otra.uuid); continue; }
       if (otra) { if (difiere(c, otra)) repetidas.push({ nueva: c, local: otra, motivo: `Ya tienes «${otra.titulo}» con otra letra o datos` }); continue; }
       canciones.push(c); indexar(c); titulos.set(clave, c); delArchivo.add(clave); nuevas++;
     }
@@ -1900,7 +1912,8 @@ function restaurar(texto) {
   const firma = r.publicadoPor ? `Base enviada por ${r.publicadoPor}. ` : "";
   const extra = (repetidas.length ? ` ${repetidas.length} ya las tienes con otra versión: marca abajo las que quieres actualizar.` : "")
     + (noCargadas.length ? ` ${noCargadas.length} no se pudieron cargar (mira el listado).` : "")
-    + (propias ? ` Tus ${propias} canciones propias se conservaron.` : "");
+    + (propias ? ` Tus ${propias} canciones propias se conservaron.` : "")
+    + (protegidas.size ? ` ${protegidas.size === 1 ? "1 canción inmodificable 🔒 no se tocó" : `${protegidas.size} canciones inmodificables 🔒 no se tocaron`}.` : "");
   return { ok: true, msg: `${firma}Cargado: ${nuevas} canciones nuevas, ${actualizadas} actualizadas y ${listasNuevas} listas.${extra}`, noCargadas, repetidas };
 }
 
@@ -1955,7 +1968,7 @@ async function cargarDeNube() {
   catch { return { ok: false, msg: "No hay conexión a internet. Revisa los datos o el wifi e intenta de nuevo." }; }
   if (res.status === 404) return { ok: false, msg: "Todavía no hay una base publicada en la nube." };
   if (!res.ok) return { ok: false, msg: `La nube respondió con un error (${res.status}). Intenta más tarde.` };
-  const r = restaurar(await res.text());
+  const r = restaurar(await res.text(), { base: true });
   if (r.ok) localStorage.setItem(K.nube, String(Date.now()));
   return r;
 }
@@ -2312,6 +2325,7 @@ const AYUDA = [
     "En Link pega el enlace donde se puede escuchar o ver la canción. La lupa la busca en YouTube por ti.",
     "En Acordes pega el link de una página con los acordes, o escríbelos directamente (por ejemplo, la propuesta en otro tono para un grupo de alabanza de mujeres). La lupa busca los acordes en internet.",
     "Los temas los puedes escribir separados por coma o tocar los que ya existen.",
+    "Al final del formulario está la casilla «🔒 Inmodificable». Márcala si no quieres que una actualización de la base de canciones cambie esa canción: se queda siempre tal como la dejaste. Puedes quitarla cuando quieras editando la canción.",
     "Al guardar una canción nueva, Corario te pregunta si la quieres compartir en la página de Facebook de Corario Abel.",
   ]],
   ["Listas de servicio", [
@@ -2375,6 +2389,7 @@ const AYUDA = [
     "La forma más fácil: en la pestaña Respaldo toca «Actualizar desde la nube». Corario descarga la base más reciente.",
     "También la puede enviar al grupo de WhatsApp: abre el archivo, toca Compartir, elige «Guardar en Archivos» y en Respaldo toca «Restaurar o cargar base».",
     "Se agregan las canciones nuevas y se actualizan las corregidas. No se borra nada de lo tuyo.",
+    "Las canciones que marcaste «🔒 Inmodificable» nunca se tocan: la actualización las deja como están, aunque la base traiga otra versión.",
     "Si la base trae canciones que ya tienes con otra versión (otra letra o datos, o que tú editaste), Corario te pregunta: marca con la casilla las que quieres actualizar y toca «Actualizar». «Dejar las mías» no cambia ninguna.",
     "Al terminar aparece un aviso con el resumen y el listado de las canciones que no se pudieron cargar, con el motivo (por ejemplo, ya tenías otra con el mismo título). «Copiar listado» lo copia para enviarlo.",
     "Al actualizar una canción así se conservan tu favorita, tus listas y el historial de esa canción.",

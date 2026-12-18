@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.4.6";
+const VERSION_APP = "1.4.7";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -231,8 +231,10 @@ async function actualizarCatalogo() {
   for (const it of cat) {
     const nueva = desdeCatalogo(it), existe = mapa.get(nueva.uuid);
     if (!existe) canciones.push(nueva);
-    // Solo se reemplazan las del catálogo que nadie ha tocado (ni el usuario ni una base del grupo).
-    else if (existe.origen === "catalogo" && !(existe.actualizado > 0) && !existe.inmodificable) Object.assign(existe, nueva, { favorita: existe.favorita });
+    // Se reemplazan las del catálogo, también las que el usuario editó, excepto las «Inmodificables».
+    // Las que trajo una base del grupo (más nuevas) no se devuelven a la versión del catálogo.
+    else if (!existe.inmodificable && (existe.origen === "editada" || (existe.origen === "catalogo" && !(existe.actualizado > 0))))
+      Object.assign(existe, nueva, { favorita: existe.favorita });
   }
   guardarCanciones();
   localStorage.setItem(K.cat, String(VERSION_CATALOGO));
@@ -1244,7 +1246,7 @@ function pantallaEditar(uuid) {
         <textarea id="eLetra" placeholder="Deja una línea en blanco entre estrofas">${esc(c.letra)}</textarea>
         <span class="nota" id="nEstrofas"></span></div>
       <label class="fila-check inmodificable"><input type="checkbox" id="eFija" ${c.inmodificable ? "checked" : ""}>
-        <span><b>🔒 Inmodificable</b><small>Las actualizaciones de la base de canciones no tocarán esta canción: se queda tal como la dejes.</small></span></label>
+        <span><b>🔒 Inmodificable</b><small>Al actualizar la base de canciones se reemplazan todas, excepto las que tienen esta marca. Si no quieres perder tus cambios en esta canción, márcala.</small></span></label>
     </main>`;
   const eTemas = $("#eTemas");
   const pintarChips = () => {
@@ -1798,10 +1800,10 @@ function pantallaRespaldo() {
         <li>En WhatsApp, abre el archivo, toca Compartir y elige <b>Guardar en Archivos</b>.</li>
         <li>Aquí toca <b>Restaurar o cargar base</b> y escoge ese archivo.</li>
       </ol>
-      <p>Se agregan las canciones nuevas y se actualizan las corregidas. No se borra nada de lo tuyo.</p>
+      <p>Se agregan las canciones nuevas y se reemplazan las que cambiaron, excepto las «🔒 Inmodificables». Tus canciones que no vienen en la base no se borran.</p>
     </div>
     <div class="tarjeta"><h3>Nube: base de canciones</h3>
-      <p>Descarga la base de canciones más reciente que publica el administrador de Corario Abel. Se agregan las canciones nuevas y se actualizan las corregidas. No se borra nada tuyo.</p>
+      <p>Descarga la base de canciones más reciente que publica el administrador de Corario Abel. Se agregan las canciones nuevas y se reemplazan las que cambiaron, excepto las «🔒 Inmodificables».</p>
       <p>Última actualización: <b>${+localStorage.getItem(K.nube) ? new Date(+localStorage.getItem(K.nube)).toLocaleString("es-CO") : "nunca"}</b></p>
       <div class="acciones"><button class="boton" id="rNube">${ico("descargar")}Actualizar desde la nube</button></div>
     </div>
@@ -1888,11 +1890,24 @@ function restaurar(texto, opciones = {}) {
     };
     const local = porUuid(c.uuid);
     if (local && local.inmodificable) { if (difiere(c, local)) protegidas.add(local.uuid); continue; }
+    // Base del grupo o de la nube: reemplaza todas las que cambiaron, sin preguntar, excepto las «Inmodificables».
+    // Quien no quiera perder sus cambios en una canción debe marcarla «Inmodificable».
+    if (esBase && local) {
+      if (difiere(c, local)) { Object.assign(local, c, { uuid: local.uuid, favorita: local.favorita || c.favorita, inmodificable: false }); indexar(local); actualizadas++; }
+      continue;
+    }
     if (!local) {
       const clave = paraBuscar(c.titulo);
       if (delArchivo.has(clave)) { noCargadas.push([c.titulo, "Viene repetida en el mismo archivo"]); continue; }
       const otra = titulos.get(clave);
       if (otra && otra.inmodificable) { if (difiere(c, otra)) protegidas.add(otra.uuid); continue; }
+      if (otra && esBase) {
+        if (difiere(c, otra)) {
+          Object.assign(otra, c, { uuid: otra.uuid, origen: otra.origen === "editada" ? "catalogo" : otra.origen, favorita: otra.favorita || c.favorita, inmodificable: false });
+          indexar(otra); actualizadas++;
+        }
+        delArchivo.add(clave); continue;
+      }
       if (otra) { if (difiere(c, otra)) repetidas.push({ nueva: c, local: otra, motivo: `Ya tienes «${otra.titulo}» con otra letra o datos` }); continue; }
       canciones.push(c); indexar(c); titulos.set(clave, c); delArchivo.add(clave); nuevas++;
     }
@@ -1912,7 +1927,7 @@ function restaurar(texto, opciones = {}) {
   const firma = r.publicadoPor ? `Base enviada por ${r.publicadoPor}. ` : "";
   const extra = (repetidas.length ? ` ${repetidas.length} ya las tienes con otra versión: marca abajo las que quieres actualizar.` : "")
     + (noCargadas.length ? ` ${noCargadas.length} no se pudieron cargar (mira el listado).` : "")
-    + (propias ? ` Tus ${propias} canciones propias se conservaron.` : "")
+    + (propias && !esBase ? ` Tus ${propias} canciones propias se conservaron.` : "")
     + (protegidas.size ? ` ${protegidas.size === 1 ? "1 canción inmodificable 🔒 no se tocó" : `${protegidas.size} canciones inmodificables 🔒 no se tocaron`}.` : "");
   return { ok: true, msg: `${firma}Cargado: ${nuevas} canciones nuevas, ${actualizadas} actualizadas y ${listasNuevas} listas.${extra}`, noCargadas, repetidas };
 }
@@ -2325,7 +2340,7 @@ const AYUDA = [
     "En Link pega el enlace donde se puede escuchar o ver la canción. La lupa la busca en YouTube por ti.",
     "En Acordes pega el link de una página con los acordes, o escríbelos directamente (por ejemplo, la propuesta en otro tono para un grupo de alabanza de mujeres). La lupa busca los acordes en internet.",
     "Los temas los puedes escribir separados por coma o tocar los que ya existen.",
-    "Al final del formulario está la casilla «🔒 Inmodificable». Márcala si no quieres que una actualización de la base de canciones cambie esa canción: se queda siempre tal como la dejaste. Puedes quitarla cuando quieras editando la canción.",
+    "Al final del formulario está la casilla «🔒 Inmodificable». Al actualizar la base de canciones se reemplazan todas, también las que editaste, excepto las que tienen esta marca. Si no quieres perder tus cambios, márcala: se queda siempre tal como la dejaste. Puedes quitarla cuando quieras editando la canción.",
     "Al guardar una canción nueva, Corario te pregunta si la quieres compartir en la página de Facebook de Corario Abel.",
   ]],
   ["Listas de servicio", [
@@ -2388,9 +2403,9 @@ const AYUDA = [
     "El administrador de Corario publica la base de canciones (corario-base.json) con las canciones nuevas y corregidas.",
     "La forma más fácil: en la pestaña Respaldo toca «Actualizar desde la nube». Corario descarga la base más reciente.",
     "También la puede enviar al grupo de WhatsApp: abre el archivo, toca Compartir, elige «Guardar en Archivos» y en Respaldo toca «Restaurar o cargar base».",
-    "Se agregan las canciones nuevas y se actualizan las corregidas. No se borra nada de lo tuyo.",
+    "Se agregan las canciones nuevas y se reemplazan todas las que cambiaron, también las que tú editaste. Tus canciones que no vienen en la base no se borran.",
     "Las canciones que marcaste «🔒 Inmodificable» nunca se tocan: la actualización las deja como están, aunque la base traiga otra versión.",
-    "Si la base trae canciones que ya tienes con otra versión (otra letra o datos, o que tú editaste), Corario te pregunta: marca con la casilla las que quieres actualizar y toca «Actualizar». «Dejar las mías» no cambia ninguna.",
+    "Si no quieres perder tus cambios en una canción, edítala y marca «🔒 Inmodificable» antes de actualizar.",
     "Al terminar aparece un aviso con el resumen y el listado de las canciones que no se pudieron cargar, con el motivo (por ejemplo, ya tenías otra con el mismo título). «Copiar listado» lo copia para enviarlo.",
     "Al actualizar una canción así se conservan tu favorita, tus listas y el historial de esa canción.",
   ]],

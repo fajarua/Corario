@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.4.7";
+const VERSION_APP = "1.5.0";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -97,6 +97,8 @@ const P = {
   reloj: "M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z",
   cantada: "M16.53 11.06 15.47 10l-4.88 4.88-2.12-2.12-1.06 1.06L10.59 17l5.94-5.94zM19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z",
   ojoTachado: "M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46A11.804 11.804 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78 3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z",
+  ia: "M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z",
+  agenda: "M17 10H7v2h10v-2zm2-7h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zm-5-5H7v2h7v-2z",
   pantalla: "M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z",
 };
 const ico = (n, cls = "") => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true"><path d="${P[n]}"/></svg>`;
@@ -441,18 +443,20 @@ function render() {
   const [a, b, c] = partes;
   const pestanas = $("#pestanas");
   pestanas.hidden = ["proyectar", "editar", "pantalla"].includes(a);
-  const activa = !a || a === "c" ? "canciones" : a === "lista" || a === "historial" ? "listas" : a;
+  const activa = !a || a === "c" ? "canciones" : a === "lista" || a === "historial" || a === "popurri" ? "listas" : a === "agenda" ? "canciones" : a;
   $$("#pestanas a").forEach(x => x.classList.toggle("activa", x.dataset.p === activa));
   switch (a) {
     case undefined: pantallaCanciones(venia !== "" && venia !== "/"); break;
     case "c": pantallaDetalle(decodeURIComponent(b)); break;
     case "editar": pantallaEditar(decodeURIComponent(b)); break;
     case "listas": pantallaListas(); break;
-    case "lista": if (c === "armar") pantallaArmador(b); else pantallaLista(b); break;
+    case "lista": if (c === "armar") pantallaArmador(b); else if (c === "letras") pantallaSeguidas(b); else pantallaLista(b); break;
     case "proyectar": pantallaProyectar(b, decodeURIComponent(c)); break;
     case "seguidas": pantallaSeguidas(); break;
     case "importar": pantallaImportar(q.get("d")); break;
     case "historial": pantallaHistorial(); break;
+    case "popurri": pantallaPopurri(); break;
+    case "agenda": pantallaAgenda(); break;
     case "pantalla": pantallaPublico(); break;
     case "respaldo": pantallaRespaldo(); break;
     case "ajustes": pantallaAjustes(); break;
@@ -765,12 +769,22 @@ async function compartirSistema(t) {
 }
 const whatsapp = t => window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
 
+/**
+ * El mensaje (con su código) se prepara apenas se abre el menú. Así, al tocar una opción, se comparte en el mismo
+ * toque: Safari del iPhone no deja abrir WhatsApp ni el menú de compartir si antes hubo que esperar a armar el código
+ * (pasaba con las listas, que tienen varias canciones).
+ */
 function menuCompartir(titulo, obtener) {
+  const listo = {};
+  obtener(true).then(t => { listo.con = t; }).catch(() => {});
+  obtener(false).then(t => { listo.sin = t; }).catch(() => {});
+  const con = fn => async () => fn(listo.con ?? await obtener(true));
+  const sin = fn => async () => fn(listo.sin ?? await obtener(false));
   menu(titulo, [
-    { icono: "chat", texto: "Enviar por WhatsApp", nota: "Con el código para importarla en Corario", accion: async () => whatsapp(await obtener(true)) },
-    { icono: "compartir", texto: "Otra app", nota: "Mensajes, Telegram, correo, Facebook…", accion: async () => compartirSistema(await obtener(true)) },
-    { icono: "texto", texto: "Solo la letra, sin código", nota: "Ideal para grupos y redes sociales", accion: async () => compartirSistema(await obtener(false)) },
-    { icono: "copiar", texto: "Copiar el mensaje", accion: async () => copiar(await obtener(true)) },
+    { icono: "chat", texto: "Enviar por WhatsApp", nota: "Con el código para importarla en Corario", accion: con(whatsapp) },
+    { icono: "compartir", texto: "Otra app", nota: "Mensajes, Telegram, correo, Facebook…", accion: con(compartirSistema) },
+    { icono: "texto", texto: "Solo la letra, sin código", nota: "Ideal para grupos y redes sociales", accion: sin(compartirSistema) },
+    { icono: "copiar", texto: "Copiar el mensaje", accion: con(copiar) },
   ]);
 }
 
@@ -794,7 +808,8 @@ function pantallaCanciones(restaurar = false) {
   const chipSel = (id, etiqueta, valor, ops) =>
     `<label class="chip sel ${valor ? "on" : ""}"><span>${esc(valor || etiqueta)}</span>${ico("bajar")}<select id="${id}" aria-label="${etiqueta}">${opcionesSelect(etiqueta, valor, ops)}</select></label>`;
   app.innerHTML = barra("Corario Abel", "",
-    `<button class="icono" data-ir="#/importar" aria-label="Importar canciones">${ico("descargar")}</button>
+    `<button class="icono" data-ir="#/agenda" aria-label="Agenda">${ico("agenda")}</button>
+     <button class="icono" data-ir="#/importar" aria-label="Importar canciones">${ico("descargar")}</button>
      <button class="icono" data-ir="#/ayuda" aria-label="Ayuda">${ico("ayuda")}</button>
      <button class="icono" data-ir="#/ajustes" aria-label="Ajustes">${ico("ajustes")}</button>`) +
     `<main class="pagina">
@@ -1034,28 +1049,56 @@ function transicionHTML(a, b) {
  * Todas las canciones marcadas, una tras otra, para que quien dirige la alabanza las cante sin buscar.
  * Arriba, un acceso rápido a cada una; entre canciones, el aviso de cambio de tono. La pantalla no se apaga.
  */
-function pantallaSeguidas() {
-  const cs = cancionesMarcadas();
-  app.innerHTML = barra(`Letras seguidas (${cs.length})`, botonAtras(),
+/** En una lista: mueve la canción [u] antes o después de la canción vecina (las indicaciones se quedan en su sitio). */
+function moverEnLista(l, u, dir) {
+  const pos = l.canciones.map((e, i) => (esNota(e) || !porUuid(e) ? -1 : i)).filter(i => i >= 0);
+  const k = pos.findIndex(i => l.canciones[i] === u), j = k + dir;
+  if (k < 0 || j < 0 || j >= pos.length) return;
+  [l.canciones[pos[k]], l.canciones[pos[j]]] = [l.canciones[pos[j]], l.canciones[pos[k]]];
+  guardarListas();
+}
+
+/**
+ * Letras seguidas: las canciones marcadas con el check o, con [idLista], las de una lista (con sus indicaciones).
+ * Una tras otra, para cantar sin buscar; arriba un acceso rápido y entre canciones el aviso de cambio de tono.
+ */
+function pantallaSeguidas(idLista = null) {
+  const l = idLista != null ? listas.find(x => String(x.id) === String(idLista)) : null;
+  if (idLista != null && !l) { location.replace("#/listas"); return; }
+  const cs = l ? cancionesDe(l) : cancionesMarcadas();
+  // Indicaciones de la lista que van antes de cada canción (y las del final).
+  const notasAntes = cs.map(() => []), notasFinal = [];
+  if (l) {
+    let k = 0;
+    for (const e of l.canciones) {
+      if (esNota(e)) (k < cs.length ? notasAntes[k] : notasFinal).push(textoNota(e));
+      else if (porUuid(e)) k++;
+    }
+  }
+  const notasHTML = ns => ns.map(t => `<div class="nota-seguida">${ico("editar")}<span>${esc(t)}</span></div>`).join("");
+  const mover = l ? (u, d) => moverEnLista(l, u, d) : moverMarca;
+  const quitar = l ? u => { const i = l.canciones.indexOf(u); if (i >= 0) l.canciones.splice(i, 1); guardarListas(); aviso("Quitada de la lista"); } : alternarMarca;
+  app.innerHTML = barra(l ? `Letras · ${esc(l.nombre)}` : `Letras seguidas (${cs.length})`, botonAtras(l ? "#/lista/" + l.id : "#/"),
     `<button class="icono" id="menosS" aria-label="Reducir letra"><b style="font-size:15px">A−</b></button>
      <button class="icono" id="masS" aria-label="Aumentar letra"><b style="font-size:15px">A+</b></button>
      <button class="icono" id="masOp" aria-label="Más opciones" ${cs.length ? "" : "disabled"}>${ico("menu")}</button>`) +
     (!cs.length
-      ? `<main class="pagina"><div class="vacio">${ico("palomita")}<p>No hay canciones marcadas.<br><br>En el listado de Canciones toca el cuadrito al frente de cada canción para marcarla, y vuelve aquí.</p></div></main>`
+      ? `<main class="pagina"><div class="vacio">${ico(l ? "lista" : "palomita")}<p>${l ? "Esta lista no tiene canciones.<br><br>Vuelve a la lista y toca + para agregarlas."
+          : "No hay canciones marcadas.<br><br>En el listado de Canciones toca el cuadrito al frente de cada canción para marcarla, y vuelve aquí."}</p></div></main>`
       : `<div class="atajos">${cs.map((c, i) => `<button data-ir-a="${i}">${i + 1}. ${esc(c.titulo)}${c.tono ? " · " + esc(c.tono.replace(" menor", "m")) : ""}</button>`).join("")}</div>
       <main class="pagina detalle seguidas">${cs.map((c, i) => `
-        ${i ? transicionHTML(cs[i - 1], c) : ""}
+        ${i ? transicionHTML(cs[i - 1], c) : ""}${notasHTML(notasAntes[i])}
         <section class="seguida" id="s${i}" data-u="${esc(c.uuid)}">
           <div class="cabeza-seguida"><span class="num">${i + 1}</span>
             <div class="info"><h2>${esc(c.titulo)}</h2>
               <div class="tono-seguida">${esc([c.tono && "Tono: " + c.tono, c.ritmo, c.numero != null && "Nº " + c.numero].filter(Boolean).join(" · "))}</div></div>
             <button class="mini" data-mover="-1" ${i ? "" : "disabled"} aria-label="Subir en el orden">${ico("arriba")}</button>
             <button class="mini" data-mover="1" ${i < cs.length - 1 ? "" : "disabled"} aria-label="Bajar en el orden">${ico("bajar")}</button>
-            <button class="mini" data-quitar aria-label="Desmarcar">${ico("cerrar")}</button>
+            <button class="mini" data-quitar aria-label="${l ? "Quitar de la lista" : "Desmarcar"}">${ico("cerrar")}</button>
           </div>
           ${c.acordes && !esLinkAcordes(c.acordes) ? `<button class="enlace ver-acordes">${ico("nota")}Ver acordes</button><pre class="caja-acordes" hidden>${esc(c.acordes)}</pre>` : ""}
           <div class="letra">${esc(c.letra)}</div>
-        </section>`).join("")}
+        </section>`).join("")}${notasHTML(notasFinal)}
       </main>`);
   mantenerPantalla();
   const tam = d => { pref.tamLetra = Math.min(36, Math.max(13, pref.tamLetra + d)); guardarPref(); aplicarTema(); };
@@ -1063,7 +1106,7 @@ function pantallaSeguidas() {
   $("#masS").onclick = () => tam(2);
   if (!cs.length) return;
   $(".atajos").style.top = $(".barra").offsetHeight + "px";   // queda pegado debajo de la barra
-  const repintar = () => { const y = scrollY; pantallaSeguidas(); scrollTo(0, y); };
+  const repintar = () => { const y = scrollY; pantallaSeguidas(idLista); scrollTo(0, y); };
   $$("[data-ir-a]").forEach(b => b.onclick = () => {
     const s = $("#s" + b.dataset.irA);
     const alto = $(".barra").offsetHeight + $(".atajos").offsetHeight + 8;
@@ -1071,8 +1114,8 @@ function pantallaSeguidas() {
   });
   $$(".seguida").forEach(s => {
     const u = s.dataset.u;
-    s.querySelectorAll("[data-mover]").forEach(b => b.onclick = () => { moverMarca(u, +b.dataset.mover); repintar(); });
-    s.querySelector("[data-quitar]").onclick = () => { alternarMarca(u); repintar(); };
+    s.querySelectorAll("[data-mover]").forEach(b => b.onclick = () => { mover(u, +b.dataset.mover); repintar(); });
+    s.querySelector("[data-quitar]").onclick = () => { quitar(u); repintar(); };
     const va = s.querySelector(".ver-acordes");
     if (va) va.onclick = () => {
       const caja = s.querySelector(".caja-acordes"); caja.hidden = !caja.hidden;
@@ -1080,6 +1123,13 @@ function pantallaSeguidas() {
       if (!caja.hidden) ajustarAcordes(caja);
     };
   });
+  if (l) {
+    $("#masOp").onclick = () => menu(null, [
+      { icono: "proyectar", texto: "Proyectar la lista", accion: () => ir("#/proyectar/l/" + l.id) },
+      { icono: "reloj", texto: "Marcarlas como cantadas hoy", accion: () => { marcarCantadas(cs.map(c => c.uuid)); aviso("Anotadas en el historial de hoy"); } },
+    ]);
+    return;
+  }
   $("#masOp").onclick = () => menu(null, [
     { icono: "proyectar", texto: "Proyectar estas canciones", accion: () => ir("#/proyectar/m/0") },
     { icono: "agregarLista", texto: "Guardar como lista", nota: "Por ejemplo «Culto " + hoy() + "»", accion: () => {
@@ -1342,8 +1392,9 @@ function nuevaLista(despues) {
 
 function pantallaListas() {
   app.innerHTML = barra("Listas", "",
-    `<button class="icono" id="recibirQR" aria-label="Recibir una lista con código QR">${ico("qr")}</button>
+    `<button class="icono" id="recibirQR" aria-label="Recibir una lista">${ico("descargar")}</button>
      <button class="icono" data-ir="#/historial" aria-label="Historial de canciones cantadas">${ico("reloj")}</button>`) + `<main class="pagina">
+    <button class="tarjeta-ia" data-ir="#/popurri">${ico("ia")}<span><b>Crear popurrí con IA</b><small>Dime ritmo, tipo y cuántas; yo propongo canciones que empalman</small></span>${ico("der")}</button>
     ${listas.length ? listas.map(l => `<div class="item-lista" data-ir="#/lista/${l.id}">
         <div class="insignia">${ico("lista")}</div>
         <div class="info"><div class="titulo">${esc(l.nombre)}</div><div class="sub">${esc([l.fecha, numCanciones(l) === 1 ? "1 canción" : numCanciones(l) + " canciones"].filter(Boolean).join(" · "))}</div></div>
@@ -1352,13 +1403,17 @@ function pantallaListas() {
     </main><div class="flotantes"><button class="fab" id="nueva" aria-label="Nueva lista">${ico("mas")}</button></div>`;
   $("#nueva").onclick = () => nuevaLista();
   $("#recibirQR").onclick = () => {
-    abrirDialogo(`<h3>Recibir una lista con código QR</h3>
+    abrirDialogo(`<h3>Recibir una lista</h3>
+      <p><b>Por WhatsApp:</b> copia el mensaje completo que te enviaron (el que trae el código CORARIO1) y tócalo aquí:</p>
+      <div class="acciones" style="margin:6px 0 12px"><button class="boton" id="qrPegar">${ico("copiar")}Pegar el mensaje</button></div>
+      <p><b>Con código QR:</b></p>
       <ol><li>Abre la <b>cámara</b> del ${esIOS ? "iPhone" : "teléfono"} y apunta al código QR que te muestran.</li>
       <li>Toca el aviso amarillo que aparece: se abre Corario con las canciones de la lista.</li>
       <li>Toca <b>Agregar a mi biblioteca</b>.</li></ol>
       <p>Si tienes Corario instalado en la pantalla de inicio y el código se abrió en Safari, toca allí <b>Copiar código</b> y pégalo en Corario › Importar (la flecha hacia abajo en Canciones).</p>
       <div class="pie"><button class="boton" id="qrOk">Entendido</button></div>`);
     $("#qrOk").onclick = cerrarDialogo;
+    $("#qrPegar").onclick = () => ir("#/importar");
   };
 }
 
@@ -1387,7 +1442,9 @@ function pantallaLista(id) {
      <button class="icono" id="comp" ${cs.length ? "" : "disabled"} aria-label="Compartir">${ico("compartir")}</button>
      <button class="icono" id="mas" aria-label="Más">${ico("menu")}</button>`) +
     `<main class="pagina">
-      ${l.fecha ? `<div class="conteo">${esc(l.fecha)}</div>` : ""}
+      ${cs.length ? `<div class="barra-marcas">${ico("lista")}<b>${cs.length === 1 ? "1 canción" : cs.length + " canciones"}${l.fecha ? " · " + esc(l.fecha) : ""}</b>
+        <button class="boton" data-ir="#/lista/${l.id}/letras">${ico("libro")}Letras</button></div>`
+        : l.fecha ? `<div class="conteo">${esc(l.fecha)}</div>` : ""}
       ${orden.length ? filas
         : `<div class="vacio">${ico("nota")}<p>La lista está vacía.<br>Toca + para agregar canciones, o el lápiz para escribir una indicación.</p></div>`}
     </main><div class="flotantes"><button class="fab" data-ir="#/lista/${l.id}/armar" aria-label="Agregar canciones">${ico("mas")}</button></div>`;
@@ -1500,6 +1557,301 @@ function pintarArmador(l) {
   ul.innerHTML = r.length
     ? filasHTML(r, c => l.canciones.includes(c.uuid) ? ico("check", "en-lista") : ico("mas", "agregar"), true)
     : `<li class="vacio">${ico("buscar")}<p>No se encontraron canciones.<br>Toca la X para borrar la clasificación.</p></li>`;
+}
+
+// ---------- Popurrí con IA (igual que en Android) ----------
+/*
+ * La IA de Corario arma un popurrí con reglas de director de alabanza: todas del mismo ritmo (rápidas con rápidas,
+ * lentas con lentas), del tipo pedido (coritos, canciones o mixto) y en tonos que empalman: el mismo, o medio tono
+ * o un tono arriba o abajo. Prefiere las que el grupo ya ha cantado (historial), evita las que se cantaron hace
+ * menos de dos semanas, premia las favoritas y las que comparten temas con la canción base, y nunca vuelve a
+ * proponer una que el usuario descartó. Un poco de azar hace que cada propuesta sea distinta.
+ * Funciona sin internet y sin costo: todo se calcula en el teléfono.
+ */
+const K_POP = "corario-popurri";
+let pop = leerJSON(K_POP, null);
+const guardarPop = () => guardarJSON(K_POP, pop);
+const TIPOS_POP = [["coros", "Coritos"], ["canciones", "Canciones"], ["mixto", "Mixto"]];
+const MIN_POP = 3, MAX_POP = 12;
+/** Corito: tipo «Coro»; si la canción no dice su tipo, se mira si la letra es corta. */
+const esCorito = c => c.tipo === "Coro" || (!c.tipo && c.numero == null && (c.letra || "").length < 500);
+const pasaTipoPop = (c, tipo) => tipo === "coros" ? esCorito(c) : tipo === "canciones" ? !esCorito(c) : true;
+const ritmosPop = () => RITMOS.filter(r => canciones.some(c => c.ritmo === r && c.tono));
+const candidatosPop = (p, excluir) => canciones.filter(c => c.tono && c.ritmo === p.ritmo && pasaTipoPop(c, p.tipo) && !excluir.has(c.uuid));
+const excluidasPop = p => new Set([...p.canciones, ...p.descartadas]);
+
+/** Qué tan bien empalma el tono [de] con el tono [a]: lo mejor es el mismo tono; después, subir; después, bajar. */
+function puntosTono(de, a) {
+  const d = distanciaTonos(de, a);
+  if (d === null) return 0.2;
+  return d === 0 ? 3 : d === 1 || d === 2 ? 2.6 : d === -1 || d === -2 ? 1.9 : Math.abs(d) <= 4 ? 0.6 : 0.1;
+}
+function puntosCancion(c, base) {
+  let s = Math.random() * 1.2;
+  const ult = ultimaVez(c.uuid);
+  if (ult) s += 0.8;                              // el grupo ya la conoce
+  if (ult && diasDesde(ult) < 14) s -= 1.3;       // se cantó hace poco
+  if (c.favorita) s += 0.6;
+  if (base && base !== c) {
+    const t = new Set(listaTemas(base));
+    s += Math.min(1.2, listaTemas(c).filter(x => t.has(x)).length * 0.4);
+  }
+  return s;
+}
+/** La mejor canción para ir después de [previa] y antes de [siguiente]. */
+function mejorPop(p, previa, siguiente, excluir) {
+  const base = porUuid(p.canciones[0]);
+  let mejor = null, max = -Infinity;
+  for (const c of candidatosPop(p, excluir)) {
+    let s = puntosCancion(c, base);
+    if (previa) s += puntosTono(previa.tono, c.tono);
+    if (siguiente) s += puntosTono(c.tono, siguiente.tono);
+    if (s > max) { max = s; mejor = c; }
+  }
+  return mejor;
+}
+/** Sin canción base, la IA escoge una conocida que tenga varias vecinas de tono para que el popurrí empalme bien. */
+function elegirBasePop(p, evitar = new Set()) {
+  const cs = candidatosPop(p, new Set([...p.descartadas, ...evitar]));
+  let mejor = null, max = -Infinity;
+  for (const c of cs) {
+    const vecinas = cs.filter(o => o !== c && Math.abs(distanciaTonos(c.tono, o.tono) ?? 9) <= 2).length;
+    const s = puntosCancion(c, null) + Math.min(1.5, vecinas * 0.1);
+    if (s > max) { max = s; mejor = c; }
+  }
+  return mejor;
+}
+/** Arma la propuesta completa. [evitar]: las de la propuesta anterior, para que «Otra propuesta» traiga otras. */
+function proponerPop(p, evitar = new Set()) {
+  const base = p.base && porUuid(p.base) ? porUuid(p.base) : elegirBasePop(p, evitar) || elegirBasePop(p);
+  p.canciones = base ? [base.uuid] : [];
+  if (!base) return false;
+  while (p.canciones.length < p.cantidad) {
+    const previa = porUuid(p.canciones[p.canciones.length - 1]);
+    const excl = excluidasPop(p);
+    const c = mejorPop(p, previa, null, new Set([...excl, ...evitar])) || mejorPop(p, previa, null, excl);
+    if (!c) break;
+    p.canciones.push(c.uuid);
+  }
+  return true;
+}
+
+function pantallaPopurri() {
+  const ritmos = ritmosPop();
+  if (!pop) pop = { ritmo: ritmos[0] || "Rápido", tipo: "coros", cantidad: 4, base: null, canciones: [], descartadas: [] };
+  pop.canciones = pop.canciones.filter(porUuid);
+  if (pop.canciones.length) { pantallaPropuestaPop(); return; }
+  const base = pop.base ? porUuid(pop.base) : null;
+  const seg = (atr, valor, ops) => `<div class="caja segmentos">${ops.map(([v, n]) => `<button ${atr}="${esc(v)}" class="${valor === v ? "on" : ""}">${esc(n)}</button>`).join("")}</div>`;
+  app.innerHTML = barra("Crear popurrí con IA", botonAtras("#/listas")) + `<main class="pagina">
+    <div class="tarjeta ia-intro">${ico("ia")}<p>Dime cómo lo quieres y armo el popurrí: canciones del <b>mismo ritmo</b>, en tonos que <b>empalman</b> (el mismo, o medio tono o un tono arriba o abajo), prefiriendo las que el grupo ya ha cantado.</p></div>
+    <div class="campo-pop"><b>Ritmo</b>${seg("data-pr", pop.ritmo, ritmos.map(r => [r, r]))}</div>
+    <div class="campo-pop"><b>¿Qué cantamos?</b>${seg("data-pt", pop.tipo, TIPOS_POP)}
+      <small>Los coritos tienen la letra corta; las canciones (himnario), más larga.</small></div>
+    <div class="campo-pop"><b>¿Cuántas canciones?</b>
+      <div class="contador"><button class="boton tonal" id="popMenos" ${pop.cantidad <= MIN_POP ? "disabled" : ""}>−</button>
+        <span id="popN">${pop.cantidad}</span>
+        <button class="boton tonal" id="popMas" ${pop.cantidad >= MAX_POP ? "disabled" : ""}>+</button></div>
+      <small>Mínimo ${MIN_POP}. Después puedes agregar más.</small></div>
+    <div class="campo-pop"><b>Canción base (opcional)</b>
+      ${base ? `<div class="item-lista"><div class="insignia">${esc((base.tono || "?").replace(" menor", "m"))}</div>
+          <div class="info"><div class="titulo">${esc(base.titulo)}</div><div class="sub">${esc([base.ritmo, esCorito(base) ? "Corito" : "Canción"].join(" · "))}</div></div>
+          <button class="mini" id="popSinBase" aria-label="Quitar la canción base">${ico("cerrar")}</button></div>`
+        : `<button class="boton borde ancho" id="popBase">${ico("buscar")}Elegir la canción con que empieza</button>
+          <small>Si no eliges, yo escojo una.</small>`}</div>
+    <div class="caja"><button class="boton ancho grande" id="popProponer">${ico("ia")}Proponer popurrí</button></div>
+  </main>`;
+  const repintar = () => { guardarPop(); pantallaPopurri(); };
+  const baseValida = () => { const b = pop.base && porUuid(pop.base); if (b && (b.ritmo !== pop.ritmo || !pasaTipoPop(b, pop.tipo))) pop.base = null; };
+  $$("[data-pr]").forEach(b => b.onclick = () => { pop.ritmo = b.dataset.pr; baseValida(); repintar(); });
+  $$("[data-pt]").forEach(b => b.onclick = () => { pop.tipo = b.dataset.pt; baseValida(); repintar(); });
+  $("#popMenos").onclick = () => { pop.cantidad = Math.max(MIN_POP, pop.cantidad - 1); repintar(); };
+  $("#popMas").onclick = () => { pop.cantidad = Math.min(MAX_POP, pop.cantidad + 1); repintar(); };
+  if ($("#popSinBase")) $("#popSinBase").onclick = () => { pop.base = null; repintar(); };
+  if ($("#popBase")) $("#popBase").onclick = () => dialogoElegirCancion("Canción base",
+    `${pop.ritmo} · ${TIPOS_POP.find(t => t[0] === pop.tipo)[1].toLowerCase()}`, candidatosPop(pop, new Set()),
+    c => { pop.base = c.uuid; repintar(); });
+  $("#popProponer").onclick = () => {
+    pop.descartadas = [];
+    if (!proponerPop(pop)) { aviso("No hay canciones con ese ritmo y tipo. Prueba otra combinación."); return; }
+    if (pop.canciones.length < pop.cantidad) aviso(`Solo encontré ${pop.canciones.length} que empalman`);
+    try { navigator.vibrate?.(30); } catch { /* sin vibración */ }
+    guardarPop(); pantallaPropuestaPop(); window.scrollTo(0, 0);
+  };
+}
+
+/** Busca y elige una canción de [opciones] (por título o una frase de la letra). */
+function dialogoElegirCancion(titulo, nota, opciones, alElegir) {
+  abrirDialogo(`<h3>${esc(titulo)}</h3><p>${esc(nota)} · ${opciones.length} canciones</p>
+    <div class="caja buscador" style="margin:0 0 8px">${ico("buscar")}<input id="ecQ" type="search" placeholder="Título o una frase de la letra" autocomplete="off"></div>
+    <ul class="lista elegir-cancion" id="ecLista"></ul>
+    <div class="pie"><button class="boton borde" id="ecNo">Cancelar</button></div>`);
+  const pintar = () => {
+    const frase = paraBuscar($("#ecQ").value);
+    const r = opciones.filter(c => !frase || contieneFrase(indice.get(c.uuid) || paraBuscar(c.titulo), frase))
+      .sort((a, b) => a.titulo.localeCompare(b.titulo, "es")).slice(0, 60);
+    $("#ecLista").innerHTML = r.length ? r.map(c => `<li class="item-lista" data-ec="${esc(c.uuid)}">
+        <div class="insignia">${esc((c.tono || "?").replace(" menor", "m"))}</div>
+        <div class="info"><div class="titulo">${esc(c.titulo)}</div><div class="sub">${esc([c.ritmo, esCorito(c) ? "Corito" : "Canción", ultimaVez(c.uuid) && "Cantada " + haceCuanto(ultimaVez(c.uuid))].filter(Boolean).join(" · "))}</div></div></li>`).join("")
+      : `<li class="vacio"><p>No se encontraron canciones.</p></li>`;
+    $$("[data-ec]").forEach(li => li.onclick = () => { const c = porUuid(li.dataset.ec); cerrarDialogo(); alElegir(c); });
+  };
+  $("#ecQ").addEventListener("input", pintar);
+  $("#ecNo").onclick = cerrarDialogo;
+  pintar();
+}
+
+function pantallaPropuestaPop() {
+  const cs = pop.canciones.map(porUuid);
+  const tipo = TIPOS_POP.find(t => t[0] === pop.tipo)[1].toLowerCase();
+  app.innerHTML = barra("Tu popurrí", botonAtras("#/listas")) + `<main class="pagina">
+    <div class="conteo">Popurrí ${esc(pop.ritmo.toLowerCase())} · ${esc(tipo)} · ${cs.length} canciones</div>
+    <div class="tarjeta ia-intro">${ico("ia")}<p>¿No te sabes o no dominas alguna? Toca la <b>X</b> y pongo otra que empalme. Las que quites no las vuelvo a proponer.</p></div>
+    ${cs.map((c, i) => `${i ? transicionHTML(cs[i - 1], c) : ""}
+      <div class="item-lista"><span class="num">${i + 1}</span>
+        <div class="info" data-ir="#/c/${encodeURIComponent(c.uuid)}"><div class="titulo">${esc(c.titulo)}</div>
+          <div class="sub">${esc([c.tono, c.ritmo, esCorito(c) ? "Corito" : "Canción", ultimaVez(c.uuid) ? "Cantada " + haceCuanto(ultimaVez(c.uuid)) : "Nueva en tu historial"].filter(Boolean).join(" · "))}</div></div>
+        <button class="mini" data-psube="${i}" ${i ? "" : "disabled"} aria-label="Subir">${ico("arriba")}</button>
+        <button class="mini" data-pcambia="${i}" aria-label="No la sé: cambiarla">${ico("cerrar")}</button></div>`).join("")}
+    <div class="acciones-pop">
+      <button class="boton tonal" id="popAgregar">${ico("ia")}Agregar otra</button>
+      <button class="boton tonal" id="popManual">${ico("mas")}Elegir una yo</button>
+    </div>
+    <div class="acciones-pop">
+      <button class="boton borde" id="popOtra">${ico("reloj")}Otra propuesta</button>
+      <button class="boton borde" id="popNuevo">${ico("ajustes")}Empezar de nuevo</button>
+    </div>
+    <div class="caja"><button class="boton ancho grande" id="popGuardar">${ico("libro")}Guardar y ver las letras</button></div>
+  </main>`;
+  const repintar = () => { const y = scrollY; guardarPop(); pantallaPropuestaPop(); scrollTo(0, y); };
+  const cambiar = i => {
+    const vieja = pop.canciones[i];
+    pop.descartadas.push(vieja);
+    const c = mejorPop(pop, i ? porUuid(pop.canciones[i - 1]) : null, porUuid(pop.canciones[i + 1]), excluidasPop(pop));
+    if (!c) { aviso("Ya no hay otra que empalme aquí"); pop.descartadas.pop(); return; }
+    pop.canciones[i] = c.uuid;
+    if (pop.base === vieja) pop.base = null;
+    aviso("En su lugar: " + c.titulo);
+    repintar();
+  };
+  const quitar = i => { const u = pop.canciones.splice(i, 1)[0]; pop.descartadas.push(u); if (pop.base === u) pop.base = null; repintar(); };
+  $$("[data-pcambia]").forEach(b => b.onclick = () => {
+    const i = +b.dataset.pcambia;
+    if (pop.canciones.length <= MIN_POP) { cambiar(i); return; }
+    menu(porUuid(pop.canciones[i]).titulo, [
+      { icono: "ia", texto: "Cambiarla por otra", nota: "No la sé o no la domino", accion: () => cambiar(i) },
+      { icono: "borrar", texto: "Quitarla sin reemplazo", nota: `El popurrí queda de ${pop.canciones.length - 1}`, accion: () => quitar(i) },
+    ]);
+  });
+  $$("[data-psube]").forEach(b => b.onclick = () => { const i = +b.dataset.psube; [pop.canciones[i - 1], pop.canciones[i]] = [pop.canciones[i], pop.canciones[i - 1]]; repintar(); });
+  $("#popAgregar").onclick = () => {
+    const c = mejorPop(pop, porUuid(pop.canciones[pop.canciones.length - 1]), null, excluidasPop(pop));
+    if (!c) { aviso("No hay más canciones que empalmen"); return; }
+    pop.canciones.push(c.uuid); aviso("Agregada: " + c.titulo); repintar();
+  };
+  $("#popManual").onclick = () => dialogoElegirCancion("Agregar una canción", "Cualquier canción de tu biblioteca",
+    canciones.filter(c => !pop.canciones.includes(c.uuid)), c => { pop.canciones.push(c.uuid); guardarPop(); pantallaPropuestaPop(); });
+  $("#popOtra").onclick = () => {
+    const antes = new Set(pop.canciones.filter(u => u !== pop.base));
+    proponerPop(pop, antes);
+    try { navigator.vibrate?.(30); } catch { /* sin vibración */ }
+    guardarPop(); pantallaPropuestaPop(); window.scrollTo(0, 0);
+  };
+  $("#popNuevo").onclick = () => { pop.canciones = []; pop.descartadas = []; guardarPop(); pantallaPopurri(); };
+  $("#popGuardar").onclick = () => {
+    const sugerido = `Popurrí ${pop.ritmo.toLowerCase()} ${hoy()}`;
+    abrirDialogo(`<h3>Guardar el popurrí</h3><div class="form" style="padding:0">
+      <div class="campo"><label>Nombre de la lista</label><input id="pgNombre" value="${esc(sugerido)}"></div></div>
+      <div class="pie"><button class="boton borde" id="pgNo">Cancelar</button><button class="boton" id="pgSi">Guardar</button></div>`);
+    $("#pgNo").onclick = cerrarDialogo;
+    $("#pgSi").onclick = () => {
+      const nombre = $("#pgNombre").value.trim(); if (!nombre) { aviso("Escribe un nombre"); return; }
+      const id = Date.now();
+      listas.unshift({ id, nombre, fecha: hoy(), canciones: [...pop.canciones], creada: id });
+      guardarListas();
+      pop = null; localStorage.removeItem(K_POP);
+      cerrarDialogo(); aviso(`Lista «${nombre}» guardada`);
+      location.replace("#/lista/" + id); setTimeout(() => ir("#/lista/" + id + "/letras"), 0);
+    };
+  };
+}
+
+// ---------- Agenda: anotaciones rápidas (igual que en Android) ----------
+const K_AGENDA = "corario-agenda";
+let agenda = leerJSON(K_AGENDA, []);   // [{ id, fecha: "aaaa-mm-dd", texto, creada }]
+const guardarAgenda = () => guardarJSON(K_AGENDA, agenda);
+const fechaCorta = iso => { const [a, m, d] = iso.split("-"); return `${d}-${m}-${a.slice(2)}`; };
+let buscaAgenda = "";
+
+/** Busca en el cancionero lo que dice una anotación (las primeras palabras; si no aparece igual, las parecidas). */
+function buscarEnCorario(t) {
+  // La anotación suele traer más palabras que la canción («… va en el tono de …»): se prueba con las primeras
+  // 6 palabras, luego 5, 4… hasta encontrarla tal cual; si no aparece, se buscan las parecidas.
+  const palabras = t.replace(/^[\s\-–•*·\d.)]+/, "").split(/\s+/).filter(Boolean);
+  let texto = palabras.slice(0, 6).join(" "), voz = true;
+  for (let n = Math.min(6, palabras.length); n >= Math.min(3, palabras.length); n--) {
+    const prueba = palabras.slice(0, n).join(" ");
+    if (filtrarCon({ ...FILTROS_INICIALES, texto: prueba }).length) { texto = prueba; voz = false; break; }
+  }
+  F = { ...FILTROS_INICIALES, texto, voz };
+  scrollCanciones = 0; ir("#/");
+}
+
+function pantallaAgenda() {
+  const frase = paraBuscar(buscaAgenda);
+  const vis = agenda.filter(n => !frase || paraBuscar(n.texto).includes(frase))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creada - a.creada);
+  const dias = [...new Set(vis.map(n => n.fecha))];
+  app.innerHTML = barra("Agenda", botonAtras("#/")) + `<main class="pagina">
+    <div class="tarjeta"><h3>Anotación rápida · ${esc(fechaCorta(hoyIso()))}</h3>
+      <textarea id="agTexto" class="caja-agenda" placeholder="Por ejemplo: cantaron «…» en Mi. Popurrí: …"></textarea>
+      <div class="acciones"><button class="boton" id="agGuardar">${ico("check")}Guardar</button></div></div>
+    ${agenda.length > 4 ? `<div class="caja buscador">${ico("buscar")}<input id="agBuscar" type="search" placeholder="Buscar en la agenda" value="${esc(buscaAgenda)}" autocomplete="off"></div>` : ""}
+    ${dias.length ? dias.map(d => `<div class="dia-historial">${esc(fechaCorta(d))} · ${esc(fechaLarga(d))}</div>`
+      + vis.filter(n => n.fecha === d).map(n => `<div class="nota-agenda" data-ag="${n.id}">${esc(n.texto)}</div>`).join("")).join("")
+      : `<div class="vacio">${ico("agenda")}<p>${agenda.length ? "No hay anotaciones con esas palabras."
+        : "Anota aquí lo que escuchas en el servicio: las canciones que canta el comité, los popurrís, un tono…<br><br>Toca una anotación para editarla o buscarla en Corario."}</p></div>`}
+  </main>`;
+  $("#agGuardar").onclick = () => {
+    const texto = $("#agTexto").value.trim(); if (!texto) { aviso("Escribe la anotación"); return; }
+    const id = Date.now();
+    agenda.unshift({ id, fecha: hoyIso(), texto, creada: id }); guardarAgenda();
+    aviso("Anotado"); pantallaAgenda();
+  };
+  if ($("#agBuscar")) $("#agBuscar").addEventListener("input", e => {
+    buscaAgenda = e.target.value; const p = e.target.selectionStart;
+    pantallaAgenda(); const q = $("#agBuscar"); q.focus(); q.setSelectionRange(p, p);
+  });
+  $$("[data-ag]").forEach(d => d.onclick = () => {
+    const n = agenda.find(x => String(x.id) === d.dataset.ag); if (!n) return;
+    const lineas = n.texto.split("\n").map(s => s.trim()).filter(s => paraBuscar(s).length > 2);
+    menu(fechaCorta(n.fecha), [
+      { icono: "buscar", texto: "Buscar en Corario", nota: lineas.length > 1 ? "Eliges cuál renglón buscar" : "¿Ya está en el cancionero?", accion: () => {
+        if (lineas.length <= 1) { buscarEnCorario(lineas[0] || n.texto); return; }
+        abrirDialogo(`<h3>¿Qué busco?</h3><div class="menu">${lineas.map((s, i) => `<button data-bl="${i}">${ico("buscar")}<span>${esc(s)}</span></button>`).join("")}</div>
+          <div class="pie"><button class="boton borde" id="blNo">Cancelar</button></div>`);
+        $$("[data-bl]").forEach(b => b.onclick = () => { cerrarDialogo(); buscarEnCorario(lineas[+b.dataset.bl]); });
+        $("#blNo").onclick = cerrarDialogo;
+      } },
+      { icono: "editar", texto: "Editar", accion: () => {
+        abrirDialogo(`<h3>Editar anotación</h3><div class="form" style="padding:0">
+          <div class="campo"><label>Fecha</label><input id="aeFecha" type="date" value="${esc(n.fecha)}"></div>
+          <div class="campo"><label>Anotación</label><textarea id="aeTexto" class="caja-agenda">${esc(n.texto)}</textarea></div></div>
+          <div class="pie"><button class="boton borde" id="aeNo">Cancelar</button><button class="boton" id="aeSi">Guardar</button></div>`);
+        $("#aeNo").onclick = cerrarDialogo;
+        $("#aeSi").onclick = () => {
+          const t = $("#aeTexto").value.trim(); if (!t) { aviso("Escribe la anotación"); return; }
+          n.texto = t; if (/^\d{4}-\d{2}-\d{2}$/.test($("#aeFecha").value)) n.fecha = $("#aeFecha").value;
+          guardarAgenda(); cerrarDialogo(); pantallaAgenda();
+        };
+      } },
+      { icono: "copiar", texto: "Copiar", accion: () => copiar(n.texto) },
+      { icono: "borrar", texto: "Borrar", accion: () => {
+        const antes = [...agenda]; agenda = agenda.filter(x => x !== n); guardarAgenda(); pantallaAgenda();
+        avisoConAccion("Anotación borrada", "Deshacer", () => { agenda = antes; guardarAgenda(); pantallaAgenda(); });
+      } },
+    ]);
+  });
 }
 
 // ---------- Pantalla: Historial ----------
@@ -1788,7 +2140,7 @@ function pantallaRespaldo() {
   const mias = canciones.filter(esMia).length;
   app.innerHTML = barra("Respaldo") + `<main class="pagina">
     <div class="tarjeta"><h3>Respaldo en archivo</h3>
-      <p>Guarda tus canciones propias (${mias}), favoritas y listas en un archivo. Guárdalo en Archivos, iCloud o envíatelo por WhatsApp para no perderlo.</p>
+      <p>Guarda tus canciones propias (${mias}), favoritas, listas y la agenda en un archivo. Guárdalo en Archivos, iCloud o envíatelo por WhatsApp para no perderlo.</p>
       <p>Último respaldo: <b>${ult ? new Date(ult).toLocaleString("es-CO") : "nunca"}</b></p>
       <div class="acciones"><button class="boton" id="rExportar">${ico("subirArchivo")}Exportar</button>
       <button class="boton tonal" id="rRestaurar">${ico("descargar")}Restaurar o cargar base</button></div>
@@ -1841,6 +2193,7 @@ async function exportarRespaldo() {
     favoritas: canciones.filter(c => c.favorita).map(c => c.uuid),
     listas: listas.map(l => ({ nombre: l.nombre, fecha: l.fecha, canciones: l.canciones.join(","), creada: l.creada })),
     historial,
+    agenda,
   };
   const nombre = "corario-respaldo-" + new Date().toISOString().slice(0, 10) + ".json";
   const archivo = new File([JSON.stringify(r)], nombre, { type: "application/json" });
@@ -1916,6 +2269,13 @@ function restaurar(texto, opciones = {}) {
   }
   canciones.forEach(c => { if (favs.has(c.uuid)) c.favorita = true; });
   mezclarHistorial(r.historial);
+  // La agenda solo viaja en un respaldo personal; se agregan las anotaciones que no estén.
+  let notasNuevas = 0;
+  if (!esBase && Array.isArray(r.agenda)) {
+    const ids = new Set(agenda.map(n => String(n.id)));
+    for (const n of r.agenda) if (n && n.texto && !ids.has(String(n.id))) { agenda.push({ id: n.id, fecha: n.fecha || hoyIso(), texto: n.texto, creada: n.creada || n.id }); notasNuevas++; }
+    if (notasNuevas) guardarAgenda();
+  }
   const existentes = new Set(listas.map(l => l.nombre + "|" + l.creada));
   let listasNuevas = 0;
   for (const l of r.listas || []) {
@@ -1927,6 +2287,7 @@ function restaurar(texto, opciones = {}) {
   const firma = r.publicadoPor ? `Base enviada por ${r.publicadoPor}. ` : "";
   const extra = (repetidas.length ? ` ${repetidas.length} ya las tienes con otra versión: marca abajo las que quieres actualizar.` : "")
     + (noCargadas.length ? ` ${noCargadas.length} no se pudieron cargar (mira el listado).` : "")
+    + (notasNuevas ? ` ${notasNuevas === 1 ? "1 anotación" : notasNuevas + " anotaciones"} de la agenda.` : "")
     + (propias && !esBase ? ` Tus ${propias} canciones propias se conservaron.` : "")
     + (protegidas.size ? ` ${protegidas.size === 1 ? "1 canción inmodificable 🔒 no se tocó" : `${protegidas.size} canciones inmodificables 🔒 no se tocaron`}.` : "");
   return { ok: true, msg: `${firma}Cargado: ${nuevas} canciones nuevas, ${actualizadas} actualizadas y ${listasNuevas} listas.${extra}`, noCargadas, repetidas };
@@ -2350,10 +2711,28 @@ const AYUDA = [
     "En el armador también puedes mantener oprimida una canción para ver las de su mismo tono y ritmo, cambiar de tono con las flechas ◀ ▶ y borrar esa clasificación con la X.",
     "El lápiz de arriba agrega una indicación para el grupo (ej. «Ofrenda», «Repetir el coro»). Tócala para editarla y quítala con la X.",
     "Con las flechas cambias el orden y con la X quitas una canción o indicación de la lista (la canción no se borra de tu biblioteca).",
-    "El botón de compartir envía la lista al grupo de alabanza por WhatsApp, con sus indicaciones.",
+    "El botón «Letras» de la lista muestra todas sus letras seguidas, con sus indicaciones y el aviso de cambio de tono entre canciones, como en «Letras seguidas».",
+    "El botón de compartir envía la lista al grupo de alabanza por WhatsApp, con sus indicaciones y un código. Quien la recibe copia el mensaje completo y en Listas toca la flecha hacia abajo › «Pegar el mensaje»: se crea la misma lista en su teléfono.",
     "En ⋮ › Mostrar código QR aparece un código que los músicos escanean para recibir la lista al instante, sin WhatsApp. Puedes mostrarlo en el teléfono o en la pantalla del proyector.",
     "En ⋮ › Marcar como cantada hoy, las canciones de la lista quedan anotadas en el historial.",
     "En el armador, debajo de cada canción, verás cuándo se cantó por última vez, para no repetir siempre las mismas.",
+  ]],
+  ["Crear popurrí con IA", [
+    "En la pestaña Listas toca «Crear popurrí con IA».",
+    "Elige el ritmo (rápido o lento), si quieres coritos, canciones o mixto, y cuántas canciones (mínimo 3). Si quieres, elige la canción con que empieza; si no, la IA escoge una.",
+    "La IA propone canciones del mismo ritmo en tonos que empalman: el mismo tono, o medio tono o un tono arriba o abajo. Entre canción y canción te dice si sube, baja o sigue en el mismo tono.",
+    "Prefiere las que el grupo ya ha cantado (según tu historial), evita las que se cantaron hace menos de dos semanas y tiene en cuenta tus favoritas y los temas de la canción base.",
+    "¿No te sabes una? Toca su X y la IA pone otra en su lugar. Las que quites no las vuelve a proponer.",
+    "«Agregar otra» suma una canción más que empalme; «Elegir una yo» te deja agregar la que quieras. «Otra propuesta» arma un popurrí distinto.",
+    "Al final toca «Guardar y ver las letras»: queda guardado como lista y se abren sus letras seguidas.",
+    "Todo se calcula en el teléfono: funciona sin internet y no tiene costo.",
+  ]],
+  ["Agenda", [
+    "Arriba en Canciones, el ícono de calendario abre la Agenda: un cuaderno para anotar rápido en el servicio, sin abrir otra app.",
+    "Escribe la anotación (las canciones que canta el comité, un popurrí, un tono…) y toca Guardar: queda con la fecha de hoy.",
+    "Las anotaciones se ven por día, las más nuevas arriba. Toca una para editarla, copiarla, borrarla o buscarla en Corario.",
+    "«Buscar en Corario» busca esa canción en el cancionero; si la anotación tiene varios renglones, eliges cuál.",
+    "La agenda se guarda también en el respaldo.",
   ]],
   ["Recibir una lista con código QR", [
     "Abre la cámara del iPhone y apunta al código QR que te muestran. Toca el aviso que aparece: se abre Corario con las canciones.",
@@ -2372,6 +2751,7 @@ const AYUDA = [
     "Más cantadas: las que más se repiten.",
     "Olvidadas: las que se cantaron alguna vez pero no en los últimos 6 meses. Buenas para rescatar coros.",
     "El historial se guarda también en el respaldo.",
+    "La IA del popurrí usa el historial para proponer canciones que el grupo ya conoce y no repetir las de hace poco.",
   ]],
   ["Proyectar", [
     "Toca Proyectar en una canción, o el botón de proyección en una lista para pasar por todas sus canciones.",

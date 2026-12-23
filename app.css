@@ -412,3 +412,4 @@ button.opcion { width: 100%; text-align: left; background: none; border: 0; font
 .rejilla-tonos button { min-height: 48px; border: 1px solid var(--borde); border-radius: 12px; background: none; color: inherit; font: inherit; font-weight: 700; }
 .rejilla-tonos button.activo { background: var(--primario); color: var(--sobre-primario, #fff); }
 .rejilla-tonos small { display: block; font-size: 10px; font-weight: 500; opacity: .8; }
+.copiar-ayuda { margin: 4px 16px 16px; }

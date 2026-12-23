@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.6.0";
+const VERSION_APP = "1.6.1";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -2855,6 +2855,25 @@ function pantallaAjustes() {
   $("#restablecer").onclick = () => cambiar({ ...PREF_INICIAL, bienvenida: pref.bienvenida });
 }
 
+/** Lo que se le pide a una IA para que entregue los acordes como la app los lee (igual que en Android). */
+const PEDIDO_ACORDES = `Necesito los acordes de la canción "[TÍTULO]" de [AUTOR O INTÉRPRETE]. Enlace: [LINK, si lo tienes].
+
+Son para el comité de alabanza de una congregación donde cantan juntos hombres y mujeres.
+
+1. Dime el tono original y, si lo sabes, la nota más baja y la más alta de la melodía.
+2. Escoge UN solo tono cómodo para la congregación: que la melodía quede, en lo posible, entre La y Re (máximo Mi), con los hombres una octava abajo de las mujeres. Entre dos tonos parecidos, prefiere el más fácil en guitarra.
+3. Entrega los acordes solo en ese tono, exactamente con este formato y sin tablas ni negritas:
+
+PROPUESTA PARA CONGREGACIÓN: Re mayor (D)
+Intro: D | A | Bm | G
+Estrofa: D | A | Bm | G
+Coro: G | A | D | Bm
+
+Reglas:
+- Acordes en letras (C, D, Em, F#m, Bb, D/F#), separados con |
+- Una parte de la canción por renglón: Intro, Estrofa, Pre-coro, Coro, Puente, Final.
+- No escribas la letra ni explicaciones dentro de los acordes.
+- Si no estás seguro de un acorde, dímelo aparte. No lo inventes.`;
 // ---------- Pantalla: Ayuda ----------
 const AYUDA = [
   ["Instalar Corario en el iPhone", [
@@ -2930,6 +2949,18 @@ const AYUDA = [
     "Al final del formulario está la casilla «🔒 Inmodificable». Al actualizar la base de canciones se reemplazan todas, también las que editaste, excepto las que tienen esta marca. Si no quieres perder tus cambios, márcala: se queda siempre tal como la dejaste. Puedes quitarla cuando quieras editando la canción.",
     "Al guardar una canción nueva, Corario te pregunta si la quieres compartir en la página de Facebook de Corario Abel.",
   ]],
+  ["Acordes: pegarlos, cambiar el tono y pedirlos a la IA", [
+    "Abre la canción, toca el lápiz, pega los acordes en el campo Acordes y guarda. Se pegan una sola vez: después la app los lleva al tono que necesites.",
+    "Puedes pegarlos encima de la letra, cada uno sobre su sílaba; por partes con barras (Coro: G | D | Em | C), o dentro de la letra entre corchetes ([Sol]Hoy vengo). Sirven en español (Sol, Lam, Re7) o en letras (G, Am, D7).",
+    "Escribe los acordes con mayúscula inicial y los menores pegados (Lam o Am). No mezcles letra y acordes en un mismo renglón, a menos que uses corchetes.",
+    "Si pegas dos versiones, ponle a cada una un título en mayúsculas, como TONO ORIGINAL y PROPUESTA. Así la app no las mezcla.",
+    "En «Ver acordes», ♭ baja medio tono y ♯ lo sube. Con «Original» vuelven a verse como los pegaste. Si pegaste un enlace, la app solo abre esa página.",
+    "Cejilla: si cantan en La y eliges Cejilla 2, verás las formas de Sol. El guitarrista toca acordes de Sol con la cejilla en el traste 2, y suena en La.",
+    "Para un comité con voces de hombres y mujeres, el tono original suele quedar incómodo. Pide a la IA una sola versión en un tono cómodo para todos: el botón de abajo copia el texto para pedirla. Solo cambia lo que está entre corchetes.",
+    "Cuando la IA responda, pega en Acordes solo desde «PROPUESTA» hacia abajo y pon en Tono el de esa propuesta.",
+    "La IA se equivoca con los acordes y a veces los inventa, sobre todo en coros poco conocidos. Que un músico los pruebe con la grabación antes de usarlos en el culto.",
+    "Si un día necesitan otro tono, cámbialo en la lista de ese culto. La canción queda igual.",
+  ], PEDIDO_ACORDES],
   ["Listas de servicio", [
     "En la pestaña Listas crea una lista con nombre y fecha (por ejemplo «Culto dominical»).",
     "Toca + dentro de la lista para agregar canciones, o desde una canción usa ⋮ › Agregar a una lista.",
@@ -2946,12 +2977,13 @@ const AYUDA = [
   ]],
   ["Crear popurrí con IA", [
     "En la pestaña Listas toca «Crear popurrí con IA».",
-    "Elige el ritmo (rápido o lento), si quieres coritos, canciones o mixto, y cuántas canciones (mínimo 3). Si quieres, elige la canción con que empieza; si no, la IA escoge una.",
+    "Elige el ritmo (rápido, moderado o lento), si quieres coritos, canciones o mixto, y cuántas canciones (mínimo 3). Si quieres, elige la canción con que empieza; si no, la IA escoge una.",
     "La IA propone canciones del mismo ritmo en tonos que empalman: el mismo tono, o medio tono o un tono arriba o abajo. Entre canción y canción te dice si sube, baja o sigue en el mismo tono.",
     "Prefiere las que el grupo ya ha cantado (según tu historial), evita las que se cantaron hace menos de dos semanas y tiene en cuenta tus favoritas y los temas de la canción base.",
     "¿No te sabes una? Toca su X y la IA pone otra en su lugar. Las que quites no las vuelve a proponer.",
     "«Agregar otra» suma una canción más que empalme; «Elegir una yo» te deja agregar la que quieras. «Otra propuesta» arma un popurrí distinto.",
     "Al final toca «Guardar y ver las letras»: queda guardado como lista y se abren sus letras seguidas.",
+    "Las canciones que no tienen ritmo no salen en el popurrí: ponles el ritmo con el lápiz de la canción.",
     "Todo se calcula en el teléfono: funciona sin internet y no tiene costo.",
   ]],
   ["Agenda", [
@@ -3048,11 +3080,12 @@ const AYUDA = [
 function pantallaAyuda() {
   app.innerHTML = barra("Ayuda", botonAtras()) + `<main class="pagina">
     <p class="texto-ayuda">Corario te ayuda a buscar, organizar, proyectar y compartir las canciones de los servicios. Toca un tema para ver cómo funciona.</p>
-    ${AYUDA.map(([t, puntos], i) => `<details class="tema-ayuda" ${i === 0 && !instalada() ? "open" : ""}><summary>${esc(t)}</summary><ul>${puntos.map(p => `<li>${esc(p)}</li>`).join("")}</ul></details>`).join("")}
+    ${AYUDA.map(([t, puntos, copiable], i) => `<details class="tema-ayuda" ${i === 0 && !instalada() ? "open" : ""}><summary>${esc(t)}</summary><ul>${puntos.map(p => `<li>${esc(p)}</li>`).join("")}</ul>${copiable ? `<button class="boton tonal copiar-ayuda" data-copiar="${i}">Copiar el texto para la IA</button>` : ""}</details>`).join("")}
     <a class="tema-ayuda opcion" href="#/acerca" style="display:flex">${ico("info")}<div class="info"><b>Acerca de Corario Abel</b><small>Creado por ${AUTOR.nombre} · ${AUTOR.contacto}</small></div></a>
     <a class="creditos-facebook" href="${FACEBOOK_URL}" target="_blank" rel="noopener">Hagamos crecer juntos este corario, comparte tu nueva canción en <b>FACEBOOK</b>, <span>corarioabel</span>.</a>
     <div class="caja"><a class="boton borde ancho" href="${FACEBOOK_URL}" target="_blank" rel="noopener">${ico("compartir")}Abrir la página de Facebook</a></div>
   </main>`;
+  $$("[data-copiar]").forEach(b => b.onclick = async () => { await copiar(AYUDA[+b.dataset.copiar][2]); aviso("Texto copiado. Pégalo en la IA que uses."); });
 }
 
 const ABEL = {

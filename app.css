@@ -397,3 +397,18 @@ button.opcion { width: 100%; text-align: left; background: none; border: 0; font
 .caja-agenda { width: 100%; min-height: 96px; border: 1px solid var(--borde); border-radius: 12px; padding: 12px; background: var(--fondo); color: var(--texto); font: inherit; font-size: 16px; resize: vertical; margin-top: 6px; }
 .nota-agenda { margin: 6px 16px; padding: 10px 14px; border-radius: 14px; background: var(--sup1); border: 1px solid var(--sup3); white-space: pre-wrap; font-size: 16px; line-height: 1.45; cursor: pointer; }
 .nota-agenda:active { background: var(--sup2); }
+
+/* Transportar acordes y tono propio en la lista */
+.tono-acordes { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
+.tono-acordes > div { min-width: 92px; text-align: center; line-height: 1.15; }
+.tono-acordes b { display: block; font-size: 17px; color: var(--primario); }
+.tono-acordes small { font-size: 11px; color: var(--tenue); }
+.mini-tono { width: 44px; height: 44px; border-radius: 50%; font-size: 21px; font-weight: 700; background: var(--contenedor); color: var(--sobre-contenedor); }
+.tono-acordes select { flex: 1 1 150px; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--borde); background: transparent; color: inherit; font: inherit; font-size: 14px; padding: 0 8px; }
+.nota-cejilla { font-size: 13px; color: var(--tenue); margin-bottom: 4px; }
+.tono-lista { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--borde); border-radius: 99px; background: none; color: var(--primario); font: inherit; font-weight: 700; padding: 5px 10px; margin-right: 8px; }
+.tono-lista svg { width: 14px; height: 14px; }
+.rejilla-tonos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.rejilla-tonos button { min-height: 48px; border: 1px solid var(--borde); border-radius: 12px; background: none; color: inherit; font: inherit; font-weight: 700; }
+.rejilla-tonos button.activo { background: var(--primario); color: var(--sobre-primario, #fff); }
+.rejilla-tonos small { display: block; font-size: 10px; font-weight: 500; opacity: .8; }

@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.5.0";
+const VERSION_APP = "1.6.0";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -160,7 +160,11 @@ function guardarJSON(k, v) {
   catch { aviso("⚠ No hay espacio para guardar. Haz un respaldo."); }
 }
 const guardarCanciones = () => guardarJSON(K.canc, canciones);
-const guardarListas = () => guardarJSON(K.listas, listas);
+const guardarListas = () => {
+  // El tono propio se olvida cuando la canción sale de la lista.
+  for (const l of listas) for (const u of Object.keys(l.tonos || {})) if (!l.canciones.includes(u)) delete l.tonos[u];
+  guardarJSON(K.listas, listas);
+};
 const guardarPref = () => guardarJSON(K.pref, pref);
 
 // ---------- Historial de canciones cantadas (igual que en Android) ----------
@@ -447,7 +451,7 @@ function render() {
   $$("#pestanas a").forEach(x => x.classList.toggle("activa", x.dataset.p === activa));
   switch (a) {
     case undefined: pantallaCanciones(venia !== "" && venia !== "/"); break;
-    case "c": pantallaDetalle(decodeURIComponent(b)); break;
+    case "c": pantallaDetalle(decodeURIComponent(b), c || null); break;
     case "editar": pantallaEditar(decodeURIComponent(b)); break;
     case "listas": pantallaListas(); break;
     case "lista": if (c === "armar") pantallaArmador(b); else if (c === "letras") pantallaSeguidas(b); else pantallaLista(b); break;
@@ -552,7 +556,8 @@ async function textoLista(l, cs, conCodigo = true) {
   const lineas = l.canciones.map(e => {
     if (esNota(e)) return "   📝 " + textoNota(e);
     const c = porUuid(e); if (!c) return null;
-    return `${++n}. ${c.titulo}${c.tono ? ` (${c.tono})` : ""}`;
+    const tono = tonoEn(l, c);
+    return `${++n}. ${c.titulo}${tono ? ` (${tono})` : ""}`;
   }).filter(Boolean);
   let t = "📋 " + l.nombre + (l.fecha ? " — " + l.fecha : "") + "\n" + lineas.join("\n");
   if (conCodigo) t += "\n\n— Para importar la lista en Corario, copia este mensaje y abre Importar en la app:\n" + await codificar(paqueteLista(l, cs, false));
@@ -573,6 +578,8 @@ function paqueteLista(l, cs, compacto) {
     v: 1, lista: l.nombre, fecha: l.fecha,
     c: cs.map(c => compacto && c.origen === "catalogo" ? { t: c.titulo, o: c.tono || "", r: c.ritmo, l: "", u: c.uuid } : aCompartida(c)),
     i: l.canciones.filter(e => esNota(e) || presentes.has(e)),
+    // Tono propio en esta lista. Las versiones anteriores no conocen este campo y lo ignoran.
+    x: l.tonos && Object.keys(l.tonos).length ? l.tonos : undefined,
   };
 }
 
@@ -1065,7 +1072,7 @@ function moverEnLista(l, u, dir) {
 function pantallaSeguidas(idLista = null) {
   const l = idLista != null ? listas.find(x => String(x.id) === String(idLista)) : null;
   if (idLista != null && !l) { location.replace("#/listas"); return; }
-  const cs = l ? cancionesDe(l) : cancionesMarcadas();
+  const cs = l ? cancionesDe(l).map(c => enLista(l, c)) : cancionesMarcadas();
   // Indicaciones de la lista que van antes de cada canción (y las del final).
   const notasAntes = cs.map(() => []), notasFinal = [];
   if (l) {
@@ -1091,12 +1098,12 @@ function pantallaSeguidas(idLista = null) {
         <section class="seguida" id="s${i}" data-u="${esc(c.uuid)}">
           <div class="cabeza-seguida"><span class="num">${i + 1}</span>
             <div class="info"><h2>${esc(c.titulo)}</h2>
-              <div class="tono-seguida">${esc([c.tono && "Tono: " + c.tono, c.ritmo, c.numero != null && "Nº " + c.numero].filter(Boolean).join(" · "))}</div></div>
+              <div class="tono-seguida">${l ? `<button class="tono-lista" data-tono>${esc(c.tono || "Tono")}${ico("editar")}</button>` : ""}${esc([!l && c.tono && "Tono: " + c.tono, c.ritmo, c.numero != null && "Nº " + c.numero].filter(Boolean).join(" · "))}</div></div>
             <button class="mini" data-mover="-1" ${i ? "" : "disabled"} aria-label="Subir en el orden">${ico("arriba")}</button>
             <button class="mini" data-mover="1" ${i < cs.length - 1 ? "" : "disabled"} aria-label="Bajar en el orden">${ico("bajar")}</button>
             <button class="mini" data-quitar aria-label="${l ? "Quitar de la lista" : "Desmarcar"}">${ico("cerrar")}</button>
           </div>
-          ${c.acordes && !esLinkAcordes(c.acordes) ? `<button class="enlace ver-acordes">${ico("nota")}Ver acordes</button><pre class="caja-acordes" hidden>${esc(c.acordes)}</pre>` : ""}
+          ${c.acordes && !esLinkAcordes(c.acordes) ? `<button class="enlace ver-acordes">${ico("nota")}Ver acordes</button><div class="acordes-seguida" hidden></div>` : ""}
           <div class="letra">${esc(c.letra)}</div>
         </section>`).join("")}${notasHTML(notasFinal)}
       </main>`);
@@ -1118,10 +1125,12 @@ function pantallaSeguidas(idLista = null) {
     s.querySelector("[data-quitar]").onclick = () => { quitar(u); repintar(); };
     const va = s.querySelector(".ver-acordes");
     if (va) va.onclick = () => {
-      const caja = s.querySelector(".caja-acordes"); caja.hidden = !caja.hidden;
+      const caja = s.querySelector(".acordes-seguida"); caja.hidden = !caja.hidden;
       va.innerHTML = ico("nota") + (caja.hidden ? "Ver acordes" : "Ocultar acordes");
-      if (!caja.hidden) ajustarAcordes(caja);
+      if (!caja.hidden && !caja.innerHTML) montarAcordes(caja, porUuid(u), l?.tonos?.[u] || null);
     };
+    const bt = s.querySelector("[data-tono]");
+    if (bt) bt.onclick = () => dialogoTono(l, porUuid(u), repintar);
   });
   if (l) {
     $("#masOp").onclick = () => menu(null, [
@@ -1145,6 +1154,211 @@ function pantallaSeguidas(idLista = null) {
     } },
     { icono: "reloj", texto: "Marcarlas como cantadas hoy", accion: () => { marcarCantadas(cancionesMarcadas().map(c => c.uuid)); aviso("Anotadas en el historial de hoy"); } },
   ]);
+}
+
+// ---------- Transportar acordes (igual que en Android: data/Acordes.kt) ----------
+// Los acordes guardados nunca se modifican: el cambio de tono es solo para verlos.
+const PC_NOTA = { do: 0, re: 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11, c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+const RAIZ_AC = "(Do|Re|Mi|Fa|Sol|La|Si|DO|RE|MI|FA|SOL|LA|SI|[A-G])([#♯b♭]?)";
+const RE_ACORDE = new RegExp("^" + RAIZ_AC + "((?:maj|min|dim|aug|sus|add|M|m|\\+|-|°|º|ø|\\d|[#b♯♭](?=\\d))*)(?:/" + RAIZ_AC + ")?$");
+const AC_SOSTENIDOS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const AC_BEMOLES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+const A_ESPANOL = { C: "Do", D: "Re", E: "Mi", F: "Fa", G: "Sol", A: "La", B: "Si" };
+const mod12 = n => ((n % 12) + 12) % 12;
+const alteracion = s => s === "#" || s === "♯" ? 1 : s === "b" || s === "♭" ? -1 : 0;
+
+/** Acorde → { pc, menor, m } o null si el texto no es un acorde. */
+function leerAcorde(s) {
+  const m = RE_ACORDE.exec(s);
+  return m && { pc: mod12(PC_NOTA[m[1].toLowerCase()] + alteracion(m[2])), menor: /^(m(?!aj)|-)/.test(m[3]), m };
+}
+/** "La menor" → { t: 9, menor: true }. */
+function claveDe(tono) {
+  if (!tono) return null;
+  const menor = tono.endsWith(" menor"), b = tono.replace(/ menor$/, "").trim(), t = NOTAS.indexOf(EQUIVALENTES[b] || b);
+  return t < 0 ? null : { t, menor };
+}
+const nombreClave = k => NOTAS[k.t] + (k.menor ? " menor" : "");
+/** Semitonos para llevar la clave [de] a la clave [a]; si una es mayor y la otra menor, se comparan por su relativa. */
+function pasoEntre(de, a) {
+  const comoMayor = k => (k.menor ? k.t + 3 : k.t);
+  return de.menor === a.menor ? mod12(a.t - de.t) : mod12(comoMayor(a) - comoMayor(de));
+}
+/** Nombre de la nota según el tono: F# en Re, Bb en Fa, C# en Re menor… */
+function nombreNota(pc, k) {
+  const g = mod12(pc - k.t);
+  const bemoles = k.menor ? [2, 7, 0, 5, 10, 3].includes(k.t) : [5, 10, 3, 8].includes(k.t);
+  const usaBemol = k.menor
+    ? (g === 1 ? true : [4, 6, 9, 11].includes(g) ? false : bemoles)
+    : ([3, 10].includes(g) ? true : [1, 6, 8].includes(g) ? false : bemoles);
+  return (usaBemol ? AC_BEMOLES : AC_SOSTENIDOS)[pc];
+}
+function moverAcorde(s, paso, k) {
+  const a = leerAcorde(s); if (!a) return s;
+  const nota = (raiz, alt) => {
+    const n = nombreNota(mod12(PC_NOTA[raiz.toLowerCase()] + alteracion(alt) + paso), k);
+    if (raiz.length === 1) return n;
+    const e = A_ESPANOL[n[0]];
+    return (raiz === raiz.toUpperCase() ? e.toUpperCase() : e) + n.slice(1);
+  };
+  const m = a.m;
+  return nota(m[1], m[2]) + m[3] + (m[4] ? "/" + nota(m[4], m[5]) : "");
+}
+
+/** Los acordes de un renglón con su posición, o null si es letra o explicación. */
+function leerRenglon(l) {
+  // Se tapan (sin mover posiciones) el rótulo «Coro (…):» y los paréntesis que no son acordes.
+  const soloAcordes = s => { const p = s.trim().split(/\s+/); return p.every(x => leerAcorde(x)); };
+  let m = l.replace(/\([^()]*\)/g, p => soloAcordes(p.slice(1, -1)) ? p : " ".repeat(p.length));
+  const dos = m.lastIndexOf(":");
+  if (dos >= 0 && m.slice(dos + 1).trim()) m = " ".repeat(dos + 1) + m.slice(dos + 1);
+  const barras = m.includes("|"), piezas = [];
+  let otros = 0;
+  for (const x of m.matchAll(/[^\s|,;]+/g)) {
+    const antes = /^[(\[•*]*/.exec(x[0])[0].length, s = x[0].slice(antes).replace(/[)\].:*]+$/, ""), ini = x.index + antes;
+    if (!s || /^([-–—/%?.]+|[xX]\d+|\d+[xX]|N\.?C)$/.test(s)) continue;
+    if (leerAcorde(s)) { piezas.push({ ini, s }); continue; }
+    const partes = s.split(/[-–]/);
+    if (partes.length > 1 && partes.every(leerAcorde)) {
+      let p = ini; for (const q of partes) { piezas.push({ ini: p, s: q }); p += q.length + 1; }
+    } else otros++;
+  }
+  if (piezas.length && (barras ? piezas.length >= otros * 1.5 : !otros)) return { piezas, alinear: !barras };
+  const entre = [...l.matchAll(/\[([^\]]+)\]/g)].filter(x => leerAcorde(x[1]));   // acordes dentro de la letra: [Sol]Hoy vengo
+  if (entre.length) return { piezas: entre.map(x => ({ ini: x.index + 1, s: x[1] })), alinear: false };
+  // Una explicación con tres o más acordes seguidos: «No tiene (cierre: C A7/C# | Dsus4 D | G)».
+  const sueltas = []; let grupo = [];
+  const cerrar = () => { if (grupo.length >= 3) sueltas.push(...grupo); grupo = []; };
+  for (const x of l.matchAll(/[^\s|,;]+/g)) {
+    const antes = /^[(\[•*]*/.exec(x[0])[0].length, s = x[0].slice(antes).replace(/[)\].:*]+$/, "");
+    if (/^[-–—%]$/.test(s)) continue;
+    if (antes) cerrar();
+    if (leerAcorde(s)) grupo.push({ ini: x.index + antes, s }); else cerrar();
+    if (/[)\].:]$/.test(x[0])) cerrar();
+  }
+  cerrar();
+  return sueltas.length ? { piezas: sueltas, alinear: false } : null;
+}
+/** Cambia los acordes del renglón. Si van encima de la letra, cada uno queda en su misma columna. */
+function moverRenglon(l, r, paso, k) {
+  let sal = "", pos = 0;
+  for (const p of r.piezas) {
+    let hueco = l.slice(pos, p.ini);
+    if (r.alinear && sal && !hueco.trim()) hueco = " ".repeat(Math.max(hueco.length ? 1 : 0, p.ini - sal.length));
+    sal += hueco + moverAcorde(p.s, paso, k); pos = p.ini + p.s.length;
+  }
+  return sal + l.slice(pos);
+}
+
+/** ¿El acorde es de la escala de ese tono? */
+const cabeEn = (a, k) => (k.menor ? ["0m", "3", "5m", "7", "7m", "8", "10"] : ["0", "2m", "4m", "5", "7", "9m"]).includes(mod12(a.pc - k.t) + (a.menor ? "m" : ""));
+/** Tono en que está escrita una serie de acordes: el que mejor los explica (cuentan más el primero y el último). */
+function estimarClave(acs) {
+  let mejor = null, puntos = -99;
+  for (let t = 0; t < 12; t++) for (const menor of [false, true]) {
+    let s = 0;
+    for (const a of acs) s += cabeEn(a, { t, menor }) ? 1 : -1;
+    s /= acs.length;
+    for (const a of [acs[0], acs[acs.length - 1]]) if (a.pc === t && a.menor === menor) s += 0.35;
+    if (s > puntos + 1e-9) { puntos = s; mejor = { t, menor }; }
+  }
+  return mejor;
+}
+
+/**
+ * Prepara unos acordes escritos para transportarlos. Muchos traen dos versiones («1. TONO ORIGINAL», «2. PROPUESTA…»),
+ * cada una en su tono: se separan y se averigua el tono de cada una. null si no se reconocen acordes.
+ */
+function prepararAcordes(texto, tono) {
+  if (!texto || esLinkAcordes(texto)) return null;
+  const secciones = [{ lineas: [], acs: [] }];
+  for (const l of texto.replace(/\r/g, "").replace(/\t/g, "    ").split("\n")) {
+    const r = leerRenglon(l);
+    let sec = secciones[secciones.length - 1];
+    if (!r && /(TONO|PROPUESTA|VERSIÓN)(?![A-ZÁÉÍÓÚÑ])/.test(l) && sec.acs.length) secciones.push(sec = { lineas: [], acs: [] });
+    sec.lineas.push({ l, r });
+    if (r) sec.acs.push(...r.piezas.map(p => leerAcorde(p.s)));
+  }
+  const ss = secciones.filter(s => s.acs.length);
+  if (!ss.length) return null;
+  const suya = claveDe(tono);
+  // Con pocos acordes el tono es ambiguo: si caben en el de la canción, es ese.
+  ss.forEach(s => { s.clave = suya && s.acs.length < 8 && s.acs.every(a => cabeEn(a, suya)) ? { ...suya } : estimarClave(s.acs); });
+  const igual = k => suya && k.t === suya.t && k.menor === suya.menor;
+  let base = ss.find(s => igual(s.clave));
+  if (!base && suya) {   // la relativa (Sol y Mi menor) o la misma nota en mayor y menor cuentan como el tono de la canción
+    base = ss.find(s => s.clave.menor !== suya.menor && (s.clave.t === suya.t || pasoEntre(s.clave, suya) === 0));
+    if (base) base.clave = suya;
+  }
+  base = base || ss[0];
+  return { secciones: ss, base, tono: nombreClave(base.clave) };
+}
+
+/** Los acordes en el [tono] pedido, para tocar con [cejilla] (0 = sin cejilla). */
+function acordesEn(prep, tono, cejilla = 0) {
+  const k = claveDe(tono); if (!k) return "";
+  const sec = prep.secciones.find(s => s.clave.t === k.t && s.clave.menor === k.menor) || prep.base;
+  const destino = { t: mod12(k.t - cejilla), menor: k.menor }, paso = mod12(pasoEntre(sec.clave, k) - cejilla);
+  const sal = []; let empezo = false, quitando = false;
+  for (const { l, r } of sec.lineas) {
+    if (r) { empezo = true; sal.push(paso ? moverRenglon(l, r, paso, destino) : l); continue; }
+    if (!l.trim()) { quitando = false; if (sal.length && sal[sal.length - 1] !== "") sal.push(""); continue; }
+    // Las explicaciones hablan del tono en que estaba escrita: aquí confundirían.
+    if (quitando || l.length > 60 && !empezo || /\b(tono|mayor|menor|cejillas?|recomienda)\b/i.test(l)) { quitando = true; continue; }
+    sal.push(l);
+  }
+  return sal.join("\n").trim();
+}
+/** Formas fáciles en la guitarra: C, G, D, A, E y Am, Em, Dm. */
+const formaFacil = k => (k.menor ? [9, 4, 2] : [0, 7, 2, 9, 4]).includes(k.t);
+
+/** Pinta en [caja] los acordes con sus controles: ♭ ♯, cejilla y volver a como están escritos. */
+function montarAcordes(caja, c, tonoInicial = null) {
+  const prep = prepararAcordes(c.acordes, c.tono);
+  let tono = prep && tonoInicial && claveDe(tonoInicial) ? tonoInicial : null, cejilla = 0;
+  // Tono en que se canta (el de la lista o el de la canción), por si los acordes están escritos en otro.
+  const suyo = [tonoInicial, c.tono].find(claveDe) || null;
+  const pintar = () => {
+    const actual = tono || prep?.tono, k = prep && claveDe(actual);
+    const forma = n => ({ t: mod12(k.t - n), menor: k.menor });
+    caja.innerHTML = (prep ? `<div class="tono-acordes">
+        <button class="mini-tono" data-paso="-1" aria-label="Bajar medio tono">♭</button>
+        <div><b>${esc(actual)}</b><small>${tono || cejilla ? "transportado" : "como está escrito"}</small></div>
+        <button class="mini-tono" data-paso="1" aria-label="Subir medio tono">♯</button>
+        <select aria-label="Cejilla"><option value="0">Sin cejilla</option>${[1, 2, 3, 4, 5, 6, 7].map(n =>
+          `<option value="${n}" ${n === cejilla ? "selected" : ""}>Cejilla ${n}: formas de ${esc(nombreClave(forma(n)))}${formaFacil(forma(n)) ? " ★" : ""}</option>`).join("")}</select>
+        ${tono || cejilla ? `<button class="enlace" data-original>Original</button>` : ""}
+        ${suyo && actual !== suyo ? `<button class="enlace" data-suyo>Pasar a ${esc(suyo)}</button>` : ""}
+      </div>${cejilla ? `<div class="nota-cejilla">Con la cejilla en el traste ${cejilla} suena en ${esc(actual)}.</div>` : ""}` : "")
+      + `<pre class="caja-acordes">${esc(tono || cejilla ? acordesEn(prep, actual, cejilla) : c.acordes)}</pre>`;
+    caja.querySelectorAll("[data-paso]").forEach(b => b.onclick = () => { tono = moverTono(actual, +b.dataset.paso); pintar(); });
+    if (prep) caja.querySelector("select").onchange = e => { cejilla = +e.target.value; pintar(); };
+    const ps = caja.querySelector("[data-suyo]"); if (ps) ps.onclick = () => { tono = suyo; pintar(); };
+    const o = caja.querySelector("[data-original]"); if (o) o.onclick = () => { tono = null; cejilla = 0; pintar(); };
+    ajustarAcordes(caja.querySelector("pre"));
+  };
+  pintar();
+}
+
+// ---------- Tono propio de cada canción dentro de una lista (l.tonos: { uuid: tono }) ----------
+const tonoEn = (l, c) => l?.tonos?.[c.uuid] || c.tono;
+/** La canción tal como se canta en la lista: igual, pero con el tono de la lista. */
+const enLista = (l, c) => tonoEn(l, c) === c.tono ? c : { ...c, tono: tonoEn(l, c) };
+function ponerTono(l, c, tono) {
+  l.tonos = { ...(l.tonos || {}) };
+  if (!tono || tono === c.tono) delete l.tonos[c.uuid]; else l.tonos[c.uuid] = tono;
+  guardarListas();
+}
+function dialogoTono(l, c, alCambiar) {
+  const menor = (c.tono || "").endsWith(" menor"), actual = tonoEn(l, c);
+  abrirDialogo(`<h3>¿En qué tono la cantan?</h3>
+    <p>«${esc(c.titulo)}», solo en la lista «${esc(l.nombre)}». La canción original no cambia${c.tono ? ` (${esc(c.tono)})` : ""}.</p>
+    <div class="rejilla-tonos">${NOTAS.map(n => { const t = n + (menor ? " menor" : ""); return `<button data-t="${t}" class="${t === actual ? "activo" : ""}">${esc(t.replace(" menor", "m"))}${t === c.tono ? "<small>original</small>" : ""}</button>`; }).join("")}</div>
+    <div class="pie">${actual !== c.tono ? `<button class="boton borde" id="tOriginal">Volver al original</button>` : ""}<button class="boton" id="tNo">Cerrar</button></div>`);
+  const poner = t => { ponerTono(l, c, t); cerrarDialogo(); aviso(t && t !== c.tono ? `En esta lista: ${t}` : "Tono original"); alCambiar(); };
+  $$(".rejilla-tonos [data-t]").forEach(b => b.onclick = () => poner(b.dataset.t));
+  $("#tNo").onclick = cerrarDialogo;
+  if ($("#tOriginal")) $("#tOriginal").onclick = () => poner(null);
 }
 
 // ---------- Página de Facebook ----------
@@ -1171,8 +1385,10 @@ async function dialogoFacebook(c) {
 }
 
 // ---------- Pantalla: Detalle ----------
-function pantallaDetalle(uuid) {
+function pantallaDetalle(uuid, idLista = null) {
   const c = porUuid(uuid);
+  const deLista = idLista != null ? listas.find(x => String(x.id) === String(idLista)) : null;
+  const tonoLista = c && deLista && tonoEn(deLista, c) !== c.tono ? tonoEn(deLista, c) : null;
   if (!c) { location.replace("#/"); return; }
   const temas = listaTemas(c);
   app.innerHTML = barra("", botonAtras(),
@@ -1184,6 +1400,7 @@ function pantallaDetalle(uuid) {
       <h2>${esc(c.titulo)}</h2>
       <div class="datos">
         ${c.tono ? `<span class="dato fuerte">${esc(c.tono)}</span>` : ""}
+        ${tonoLista ? `<span class="dato fuerte">En la lista: ${esc(tonoLista)}</span>` : ""}
         ${c.ritmo ? `<span class="dato">${esc(c.ritmo)}</span>` : ""}
         ${c.numero != null ? `<span class="dato">Nº ${c.numero}</span>` : ""}
         ${c.tipo ? `<span class="dato">${esc(c.tipo)}</span>` : ""}
@@ -1202,21 +1419,21 @@ function pantallaDetalle(uuid) {
           ? `<a class="boton borde" href="${esc(/^https?:\/\//i.test(c.acordes.trim()) ? c.acordes.trim() : "https://" + c.acordes.trim())}" target="_blank" rel="noopener">${ico("nota")}Ver acordes</a>`
           : `<button class="boton borde" id="verAcordes">${ico("nota")}Ver acordes</button>`}
       </div>
-      ${c.acordes && !esLinkAcordes(c.acordes) ? `<pre class="caja-acordes" id="cajaAcordes" hidden>${esc(c.acordes)}</pre>` : ""}
+      ${c.acordes && !esLinkAcordes(c.acordes) ? `<div id="cajaAcordes" hidden></div>` : ""}
       <div class="tam"><button id="menos">A−</button><button id="masA">A+</button></div>
       <div class="letra">${esc(c.letra)}</div>
     </main>`;
-  $("#fav").onclick = () => { c.favorita = !c.favorita; guardarCanciones(); pantallaDetalle(uuid); aviso(c.favorita ? "Agregada a favoritas" : "Quitada de favoritas"); };
+  $("#fav").onclick = () => { c.favorita = !c.favorita; guardarCanciones(); pantallaDetalle(uuid, idLista); aviso(c.favorita ? "Agregada a favoritas" : "Quitada de favoritas"); };
   $("#compartir").onclick = () => menuCompartir("Compartir «" + c.titulo + "»", con => textoCancion(c, con));
   if (ofrecerFacebook === c.uuid) { ofrecerFacebook = null; setTimeout(() => dialogoFacebook(c), 300); }
   if ($("#verAcordes")) $("#verAcordes").onclick = () => {
     const caja = $("#cajaAcordes"); caja.hidden = !caja.hidden;
     $("#verAcordes").innerHTML = ico("nota") + (caja.hidden ? "Ver acordes" : "Ocultar acordes");
-    if (!caja.hidden) ajustarAcordes(caja);
+    if (!caja.hidden && !caja.innerHTML) montarAcordes(caja, c, tonoLista);
   };
   $("#cantada").onclick = () => {
     if ((historial[c.uuid] || []).includes(hoyIso())) desmarcarHoy(c.uuid); else marcarCantadas([c.uuid]);
-    const y = scrollY; pantallaDetalle(uuid); scrollTo(0, y);
+    const y = scrollY; pantallaDetalle(uuid, idLista); scrollTo(0, y);
   };
   const tam = d => { pref.tamLetra = Math.min(36, Math.max(13, pref.tamLetra + d)); guardarPref(); aplicarTema(); };
   $("#menos").onclick = () => tam(-2);
@@ -1434,7 +1651,8 @@ function pantallaLista(id) {
     }
     const c = porUuid(e);
     return `<div class="item-lista"><span class="num">${++n}</span>
-      <div class="info" data-ir="#/c/${encodeURIComponent(c.uuid)}"><div class="titulo">${esc(c.titulo)}</div><div class="sub">${esc([c.tono, c.ritmo].filter(Boolean).join(" · "))}</div></div>${ctrl}</div>`;
+      <div class="info" data-ir="#/c/${encodeURIComponent(c.uuid)}/${l.id}"><div class="titulo">${esc(c.titulo)}</div>
+        <div class="sub"><button class="tono-lista" data-tono-lista="${esc(c.uuid)}" aria-label="Cambiar el tono en esta lista">${esc(tonoEn(l, c) || "Tono")}${ico("editar")}</button>${esc([tonoEn(l, c) !== c.tono && c.tono && "original " + c.tono, c.ritmo].filter(Boolean).join(" · "))}</div></div>${ctrl}</div>`;
   }).join("");
   app.innerHTML = barra(esc(l.nombre), botonAtras("#/listas"),
     `<button class="icono" id="nota" aria-label="Agregar indicación">${ico("editar")}</button>
@@ -1466,6 +1684,10 @@ function pantallaLista(id) {
       cerrarDialogo(); guardarOrden();
     };
   };
+  $$("[data-tono-lista]").forEach(b => b.onclick = e => {
+    e.stopPropagation(); e.preventDefault();
+    dialogoTono(l, porUuid(b.dataset.tonoLista), () => { const y = scrollY; pantallaLista(id); scrollTo(0, y); });
+  });
   $("#nota").onclick = () => editarNota(-1);
   $$("[data-nota]").forEach(d => d.onclick = () => editarNota(+d.dataset.nota));
   $("#proy").onclick = () => ir("#/proyectar/l/" + l.id);
@@ -2123,7 +2345,9 @@ async function pantallaImportar(d) {
       const entradas = Array.isArray(p.i) ? p.i.map(e => esNota(e) ? e : enEsteTelefono.get(e)).filter(Boolean) : uuidsLista;
       const crearLista = p.lista && $("#iLista")?.checked && entradas.some(e => !esNota(e));
       if (crearLista) {
-        listas.unshift({ id: Date.now(), nombre: p.lista, fecha: p.fecha || "", canciones: entradas, creada: Date.now() });
+        const tonos = {};
+        for (const [u, t] of Object.entries(p.x || {})) { const local = enEsteTelefono.get(u); if (local && claveDe(t) && porUuid(local).tono !== t) tonos[local] = t; }
+        listas.unshift({ id: Date.now(), nombre: p.lista, fecha: p.fecha || "", canciones: entradas, creada: Date.now(), tonos });
         guardarListas();
       }
       aviso((crearLista ? `Lista «${p.lista}» creada. ` : "") + (n ? `${n} canción${n > 1 ? "es" : ""} nueva${n > 1 ? "s" : ""}` : "Ninguna canción nueva")
@@ -2191,7 +2415,7 @@ async function exportarRespaldo() {
       inmodificable: !!c.inmodificable,
     })),
     favoritas: canciones.filter(c => c.favorita).map(c => c.uuid),
-    listas: listas.map(l => ({ nombre: l.nombre, fecha: l.fecha, canciones: l.canciones.join(","), creada: l.creada })),
+    listas: listas.map(l => ({ nombre: l.nombre, fecha: l.fecha, canciones: l.canciones.join(","), creada: l.creada, tonos: l.tonos || {} })),
     historial,
     agenda,
   };
@@ -2280,7 +2504,7 @@ function restaurar(texto, opciones = {}) {
   let listasNuevas = 0;
   for (const l of r.listas || []) {
     if (existentes.has(l.nombre + "|" + l.creada)) continue;
-    listas.push({ id: Date.now() + listasNuevas, nombre: l.nombre, fecha: l.fecha || "", canciones: (l.canciones || "").split(",").filter(Boolean), creada: l.creada || Date.now() });
+    listas.push({ id: Date.now() + listasNuevas, nombre: l.nombre, fecha: l.fecha || "", canciones: (l.canciones || "").split(",").filter(Boolean), creada: l.creada || Date.now(), tonos: l.tonos || {} });
     listasNuevas++;
   }
   guardarCanciones(); guardarListas();
@@ -2688,6 +2912,8 @@ const AYUDA = [
     "La estrella la marca como favorita. A− y A+ cambian el tamaño de la letra.",
     "Si tiene link, el botón «Escuchar / ver» la abre en YouTube, Spotify o donde esté. Si no, «Buscar en YouTube» la busca por el título.",
     "Si tiene acordes, aparece «Ver acordes»: abre la página donde están o los muestra debajo, si están escritos.",
+    "En «Ver acordes», ♭ y ♯ bajan o suben medio tono todos los acordes. Es solo para verlos: lo guardado no cambia, y «Original» los deja como están escritos. Si están escritos en otro tono, «Pasar a…» los lleva al tono de la canción.",
+    "En «Cejilla» eliges el traste y verás las formas que se tocan en la guitarra; las que llevan ★ son las más fáciles.",
     "El ícono de compartir la envía por WhatsApp u otra app.",
     "En el menú ⋮ puedes agregarla a una lista, mostrar su código QR, copiar la letra o borrarla.",
     "Debajo de los datos ves cuántas veces se ha cantado y cuándo fue la última vez; «Cantada hoy» la anota en el historial.",
@@ -2712,6 +2938,7 @@ const AYUDA = [
     "El lápiz de arriba agrega una indicación para el grupo (ej. «Ofrenda», «Repetir el coro»). Tócala para editarla y quítala con la X.",
     "Con las flechas cambias el orden y con la X quitas una canción o indicación de la lista (la canción no se borra de tu biblioteca).",
     "El botón «Letras» de la lista muestra todas sus letras seguidas, con sus indicaciones y el aviso de cambio de tono entre canciones, como en «Letras seguidas».",
+    "Junto a cada canción de la lista está su tono con un lápiz: tócalo para elegir en qué tono la cantan en esa lista. La canción original no cambia. Con ese tono salen los acordes, los avisos de cambio de tono y la lista que compartes.",
     "El botón de compartir envía la lista al grupo de alabanza por WhatsApp, con sus indicaciones y un código. Quien la recibe copia el mensaje completo y en Listas toca la flecha hacia abajo › «Pegar el mensaje»: se crea la misma lista en su teléfono.",
     "En ⋮ › Mostrar código QR aparece un código que los músicos escanean para recibir la lista al instante, sin WhatsApp. Puedes mostrarlo en el teléfono o en la pantalla del proyector.",
     "En ⋮ › Marcar como cantada hoy, las canciones de la lista quedan anotadas en el historial.",

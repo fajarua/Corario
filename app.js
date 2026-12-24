@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.7.2";
+const VERSION_APP = "1.8.0";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -762,13 +762,13 @@ function dialogoQR(titulo, enlace) {
   $("#qrOk").onclick = cerrarDialogo;
 }
 
-async function copiar(t) {
+async function copiar(t, callado = false) {
   try { await navigator.clipboard.writeText(t); }
   catch {
     const a = document.createElement("textarea"); a.value = t; document.body.append(a); a.select();
     document.execCommand("copy"); a.remove();
   }
-  aviso("Mensaje copiado");
+  if (!callado) aviso("Mensaje copiado");
 }
 async function compartirSistema(t) {
   if (navigator.share) { try { await navigator.share({ text: t }); } catch { /* cancelado */ } }
@@ -1418,6 +1418,7 @@ function pantallaDetalle(uuid, idLista = null) {
         ${!c.acordes ? "" : esLinkAcordes(c.acordes)
           ? `<a class="boton borde" href="${esc(/^https?:\/\//i.test(c.acordes.trim()) ? c.acordes.trim() : "https://" + c.acordes.trim())}" target="_blank" rel="noopener">${ico("nota")}Ver acordes</a>`
           : `<button class="boton borde" id="verAcordes">${ico("nota")}Ver acordes</button>`}
+        ${(c.acordes || "").trim() ? "" : `<button class="boton borde" id="pedirIA">${ico("ia")}Pedir acordes a la IA</button>`}
       </div>
       ${c.acordes && !esLinkAcordes(c.acordes) ? `<div id="cajaAcordes" hidden></div>` : ""}
       <div class="tam"><button id="menos">A−</button><button id="masA">A+</button></div>
@@ -1431,6 +1432,7 @@ function pantallaDetalle(uuid, idLista = null) {
     $("#verAcordes").innerHTML = ico("nota") + (caja.hidden ? "Ver acordes" : "Ocultar acordes");
     if (!caja.hidden && !caja.innerHTML) montarAcordes(caja, c, tonoLista);
   };
+  if ($("#pedirIA")) $("#pedirIA").onclick = () => pedirAcordesIA(c, () => ir("#/editar/" + encodeURIComponent(c.uuid)));
   $("#cantada").onclick = () => {
     if ((historial[c.uuid] || []).includes(hoyIso())) desmarcarHoy(c.uuid); else marcarCantadas([c.uuid]);
     const y = scrollY; pantallaDetalle(uuid, idLista); scrollTo(0, y);
@@ -1506,7 +1508,8 @@ function pantallaEditar(uuid) {
       <div class="campo"><label>Acordes (link o escritos)</label>
         <div class="con-boton"><textarea id="eAcordes" class="acordes" rows="3" placeholder="https://… o escribe los acordes" autocapitalize="off" spellcheck="false">${esc(c.acordes || "")}</textarea>
         <button class="icono" id="buscarAcordes" aria-label="Buscar acordes en internet">${ico("buscar")}</button></div>
-        <span class="nota">Pega el link de una página con los acordes, o escríbelos aquí (por ejemplo, la propuesta en otro tono para voces de mujeres).</span></div>
+        <span class="nota">Pega el link de una página con los acordes, o escríbelos aquí (por ejemplo, la propuesta en otro tono para voces de mujeres).</span>
+        <button type="button" class="boton tonal" id="pedirIA" style="margin-top:8px">${ico("ia")}Pedir acordes a la IA</button></div>
       <div class="campo"><label>Temas</label><input id="eTemas" value="${esc(c.temas || "")}" placeholder="Separados por coma">
         <div class="chips" id="chipsTemas" style="margin-top:6px"></div></div>
       <div class="campo" id="wLetra"><label>Letra <b>*</b></label>
@@ -1562,6 +1565,10 @@ function pantallaEditar(uuid) {
   $("#buscarAcordes").onclick = () => {
     const t = $("#eTitulo").value.trim(); if (!t) { aviso("Primero escribe el título"); return; }
     window.open("https://www.google.com/search?q=" + encodeURIComponent("acordes " + t), "_blank");
+  };
+  $("#pedirIA").onclick = () => {
+    if (!$("#eTitulo").value.trim()) { aviso("Primero escribe el título"); return; }
+    pedirAcordesIA({ titulo: $("#eTitulo").value, autor: $("#eAutor").value, link: $("#eLink").value });
   };
   $("#guardar").onclick = () => {
     const v = id => $(id).value.trim();
@@ -2914,6 +2921,27 @@ Reglas:
 - Una parte de la canción por renglón: Intro, Estrofa, Pre-coro, Coro, Puente, Final.
 - No escribas la letra ni explicaciones dentro de los acordes.
 - Si no estás seguro de un acorde, dímelo aparte. No lo inventes.`;
+/** El pedido con los datos de la canción ya puestos. Lo que no tiene, no se menciona. */
+function pedidoAcordes(c) {
+  const v = s => (s || "").trim();
+  return `Necesito los acordes de la canción cristiana "${v(c.titulo)}"${v(c.autor) ? ` (autor o referencia: ${v(c.autor)})` : ""}.${v(c.link) ? ` Enlace: ${v(c.link)}` : ""}`
+    + PEDIDO_ACORDES.slice(PEDIDO_ACORDES.indexOf("\n"));
+}
+/** Copia el pedido y explica qué hacer. [irAPegar]: abre la edición de la canción, si no está ya en ella. */
+async function pedirAcordesIA(c, irAPegar = null) {
+  await copiar(pedidoAcordes(c), true);   // la ventana ya dice que se copió
+  abrirDialogo(`<h3>Texto copiado para la IA</h3>
+    <ol class="pasos-ia">
+      <li>Abre tu IA (ChatGPT, Gemini o la que uses), pega el texto y envíalo.</li>
+      <li>De la respuesta, copia desde «PROPUESTA» hacia abajo.</li>
+      <li>${irAPegar ? "Vuelve aquí, toca «Pegar los acordes»" : "Vuelve aquí"} y pégalos en el campo Acordes.</li>
+      <li>En Tono pon el de la propuesta y guarda.</li>
+    </ol>
+    <p>La IA se puede equivocar o inventar acordes: que un músico los pruebe antes del culto.</p>
+    <div class="pie">${irAPegar ? `<button class="boton borde" id="iaNo">Cerrar</button><button class="boton" id="iaPegar">Pegar los acordes</button>` : `<button class="boton" id="iaNo">Entendido</button>`}</div>`);
+  $("#iaNo").onclick = cerrarDialogo;
+  if (irAPegar) $("#iaPegar").onclick = () => { cerrarDialogo(); irAPegar(); };
+}
 // ---------- Pantalla: Ayuda ----------
 const AYUDA = [
   ["Instalar Corario en el iPhone", [
@@ -2997,7 +3025,7 @@ const AYUDA = [
     "Si pegas dos versiones, ponle a cada una un título en mayúsculas, como TONO ORIGINAL y PROPUESTA. Así la app no las mezcla.",
     "En «Ver acordes», ♭ baja medio tono y ♯ lo sube. Con «Original» vuelven a verse como los pegaste. Si pegaste un enlace, la app solo abre esa página.",
     "Cejilla: si cantan en La y eliges Cejilla 2, verás las formas de Sol. El guitarrista toca acordes de Sol con la cejilla en el traste 2, y suena en La.",
-    "Para un comité con voces de hombres y mujeres, el tono original suele quedar incómodo. Pide a la IA una sola versión en un tono cómodo para todos: el botón de abajo copia el texto para pedirla. Solo cambia lo que está entre corchetes.",
+    "Para un comité con voces de hombres y mujeres, el tono original suele quedar incómodo. Pide a la IA (ChatGPT, Gemini o la que uses) una sola versión en un tono cómodo para todos: abre la canción y toca «Pedir acordes a la IA». Copia el texto con el título, el autor y el link ya puestos; pégalo en tu IA. Si la canción ya tiene acordes, el botón está al editarla, debajo del campo Acordes.",
     "Cuando la IA responda, pega en Acordes solo desde «PROPUESTA» hacia abajo y pon en Tono el de esa propuesta.",
     "La IA se equivoca con los acordes y a veces los inventa, sobre todo en coros poco conocidos. Que un músico los pruebe con la grabación antes de usarlos en el culto.",
     "Si un día necesitan otro tono, cámbialo en la lista de ese culto. La canción queda igual.",

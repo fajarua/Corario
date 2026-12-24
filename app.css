@@ -119,6 +119,8 @@ svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
 .boton.borde { background: none; color: var(--primario); border: 1px solid var(--borde); }
 .boton.peligro { background: none; color: var(--peligro); border: 1px solid var(--borde); }
 .boton.ancho { width: 100%; }
+.pasos-ia { margin: 8px 0; padding-left: 22px; line-height: 1.45; }
+.pasos-ia li { margin-bottom: 6px; }
 .boton:disabled { opacity: .45; }
 .letra { white-space: pre-wrap; font-size: var(--tam-letra); line-height: 1.55; padding-bottom: 24px; }
 .tam { display: flex; gap: 6px; align-items: center; }

@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.7.1";
+const VERSION_APP = "1.7.2";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -2480,7 +2480,10 @@ function restaurar(texto, opciones = {}) {
   // Nunca se borra nada: las canciones que el usuario creó y no vienen en el archivo se quedan intactas.
   // Se compara por título para no duplicar una canción que el usuario ya había agregado por su cuenta.
   const propias = canciones.filter(esMia).length;
-  const titulos = new Map(canciones.map(c => [paraBuscar(c.titulo), c]));
+  // No cuenta el título viejo de una canción que el mismo archivo trae con otro nombre: ese título ahora puede ser
+  // de otra canción (el himno 261 y el coro «Grande Es Tu Fidelidad»), y son dos canciones distintas.
+  const nuevosTitulos = new Map(r.canciones.filter(x => x.uuid && x.titulo).map(x => [x.uuid, paraBuscar(x.titulo)]));
+  const titulos = new Map(canciones.map(c => [paraBuscar(c.titulo), c]).filter(([t, c]) => (nuevosTitulos.get(c.uuid) ?? t) === t));
   const delArchivo = new Set();   // títulos que ya vinieron en este mismo archivo
   const favs = new Set(r.favoritas || []);
   let nuevas = 0, actualizadas = 0;

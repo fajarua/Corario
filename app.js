@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.6.1";
+const VERSION_APP = "1.7.0";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -842,7 +842,7 @@ function pantallaCanciones(restaurar = false) {
       <div class="caja fila">
         ${chipSel("fTono", "Tono", F.tono, tonos)}
         ${chipSel("fRitmo", "Ritmo", F.ritmo, RITMOS)}
-        ${chipSel("fTema", "Tema", F.tema, temas)}
+        ${chipTema("fTema", F.tema)}
         <button class="btn-x" id="reiniciar" ${hayFiltro() ? "" : "disabled"} aria-label="Reiniciar búsqueda y filtros">${ico("cerrar")}</button>
       </div>
       <div id="barraMarcas"></div>
@@ -865,7 +865,7 @@ function pantallaCanciones(restaurar = false) {
   $("#fMias").onclick = () => { F.mias = !F.mias; pantallaCanciones(); };
   $("#fTono").onchange = e => { F.tono = e.target.value || null; F.referencia = F.referenciaUuid = null; pantallaCanciones(); };
   $("#fRitmo").onchange = e => { F.ritmo = e.target.value || null; F.referencia = F.referenciaUuid = null; pantallaCanciones(); };
-  $("#fTema").onchange = e => { F.tema = e.target.value || null; pantallaCanciones(); };
+  $("#fTema").onclick = () => dialogoTema(temas, F.tema, v => { F.tema = v; pantallaCanciones(); });
   $("#reiniciar").onclick = () => { F = { ...FILTROS_INICIALES }; scrollCanciones = 0; pantallaCanciones(); window.scrollTo(0, 0); };
   $("#tonoMenos").onclick = () => transponer(-1);
   $("#tonoMas").onclick = () => transponer(1);
@@ -1753,7 +1753,7 @@ function pantallaArmador(id) {
       <div class="caja fila">
         ${chipSel("aTono", "Tono", FA.tono, tonos)}
         ${chipSel("aRitmo", "Ritmo", FA.ritmo, RITMOS)}
-        ${chipSel("aTema", "Tema", FA.tema, temas)}
+        ${chipTema("aTema", FA.tema)}
         <button class="btn-x" id="aReiniciar" ${hayFA ? "" : "disabled"} aria-label="Borrar clasificación">${ico("cerrar")}</button>
       </div>
       <div class="conteo" id="aConteo"></div>
@@ -1765,7 +1765,7 @@ function pantallaArmador(id) {
   $$("[data-acol]").forEach(b => b.onclick = () => { FA.coleccion = +b.dataset.acol; repintar(); });
   $("#aTono").onchange = e => { FA.tono = e.target.value || null; FA.referencia = FA.referenciaUuid = null; repintar(); };
   $("#aRitmo").onchange = e => { FA.ritmo = e.target.value || null; FA.referencia = FA.referenciaUuid = null; repintar(); };
-  $("#aTema").onchange = e => { FA.tema = e.target.value || null; repintar(); };
+  $("#aTema").onclick = () => dialogoTema(temas, FA.tema, v => { FA.tema = v; repintar(); });
   $("#aReiniciar").onclick = () => { FA = { ...FILTROS_INICIALES }; repintar(); window.scrollTo(0, 0); };
   const mover = dir => { const t = siguienteTono(FA, dir); if (!t) { aviso("No hay otro tono con canciones de este ritmo"); return; } FA.tono = t; repintar(); };
   $("#aMenos").onclick = () => mover(-1);
@@ -1901,6 +1901,43 @@ function pantallaPopurri() {
     guardarPop(); pantallaPropuestaPop(); window.scrollTo(0, 0);
   };
 }
+
+/** Los temas que contienen lo escrito (sin importar tildes ni mayúsculas); primero los que empiezan así. */
+function filtrarTemas(temas, texto) {
+  const q = paraBuscar(texto);
+  if (!q) return temas;
+  const empieza = [], contiene = [];
+  temas.forEach(t => { const n = paraBuscar(t); if (n.startsWith(q)) empieza.push(t); else if (n.includes(q)) contiene.push(t); });
+  return [...empieza, ...contiene];
+}
+
+/** Lista de temas con buscador. Va arriba en el teléfono para que el teclado no la tape. */
+function dialogoTema(temas, actual, alElegir) {
+  abrirDialogo(`<h3>Tema</h3>
+    <div class="buscador">${ico("buscar")}<input id="tmQ" type="search" placeholder="Buscar tema" aria-label="Buscar tema" autocomplete="off" enterkeyhint="search"></div>
+    <div class="menu lista-temas" id="tmLista"></div>
+    <div class="pie"><button class="boton borde" id="tmNo">Cancelar</button></div>`, () => $("#dialogo").classList.remove("arriba"));
+  $("#dialogo").classList.add("arriba");
+  const elegir = v => { cerrarDialogo(); alElegir(v); };
+  const pintar = () => {
+    const r = filtrarTemas(temas, $("#tmQ").value), todos = !$("#tmQ").value.trim();
+    const fila = (v, texto, on) => `<button data-tm="${esc(v)}" class="${on ? "on" : ""}" ${on ? 'aria-current="true"' : ""}><span>${esc(texto)}</span>${on ? ico("check") : ""}</button>`;
+    $("#tmLista").innerHTML = (todos ? fila("", "Todos", !actual) : "") + r.map(x => fila(x, x, x === actual)).join("")
+      || `<p class="vacio">Ningún tema contiene «${esc($("#tmQ").value.trim())}».</p>`;
+    $("#tmLista").scrollTop = 0;
+    $$("[data-tm]").forEach(b => b.onclick = () => elegir(b.dataset.tm || null));
+  };
+  $("#tmQ").addEventListener("input", pintar);
+  $("#tmQ").addEventListener("keydown", e => {
+    if (e.key !== "Enter") return;
+    const r = filtrarTemas(temas, e.target.value);
+    if (e.target.value.trim() && r.length === 1) elegir(r[0]); else e.target.blur();
+  });
+  $("#tmNo").onclick = cerrarDialogo;
+  pintar();
+}
+const chipTema = (id, valor) =>
+  `<button type="button" class="chip sel ${valor ? "on" : ""}" id="${id}" aria-haspopup="dialog" aria-label="Tema${valor ? ": " + esc(valor) : ""}"><span>${esc(valor || "Tema")}</span>${ico("bajar")}</button>`;
 
 /** Busca y elige una canción de [opciones] (por título o una frase de la letra). */
 function dialogoElegirCancion(titulo, nota, opciones, alElegir) {
@@ -2919,6 +2956,7 @@ const AYUDA = [
   ]],
   ["Filtros, mismo tono y ritmo, y flechas de tono", [
     "Además de los tres botones, hay filtros de Favoritas, Mis canciones, Tono, Ritmo y Tema.",
+    "En Tema se abre una lista con un buscador: escribe parte del nombre (por ejemplo «ora») y toca el tema que quieras. «Todos» quita el filtro.",
     "La X al final de los filtros reinicia todo y vuelve al listado original en cualquier momento.",
     "Mantén oprimida una canción del listado para ver todas las que tienen su mismo tono y ritmo. Sirve para armar enlaces de alabanza sin cambiar de tonalidad.",
     "La canción que oprimiste queda de primera, resaltada como CANCIÓN BASE: es con la que se empieza a ministrar. Sigue arriba aunque cambies de tono con las flechas.",

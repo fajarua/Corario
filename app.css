@@ -413,3 +413,12 @@ button.opcion { width: 100%; text-align: left; background: none; border: 0; font
 .rejilla-tonos button.activo { background: var(--primario); color: var(--sobre-primario, #fff); }
 .rejilla-tonos small { display: block; font-size: 10px; font-weight: 500; opacity: .8; }
 .copiar-ayuda { margin: 4px 16px 16px; }
+/* Filtro de tema con buscador */
+.lista-temas { max-height: 46vh; max-height: 46dvh; overflow-y: auto; margin-top: 8px; }
+.hoja .lista-temas button { justify-content: space-between; min-height: 48px; padding: 10px 12px; }
+.hoja .lista-temas button.on { background: var(--contenedor); color: var(--sobre-contenedor); font-weight: 600; }
+.lista-temas .vacio { padding: 16px 12px; }
+@media (max-width: 699px) {
+  .velo.arriba { align-items: flex-start; }
+  .velo.arriba .hoja { border-radius: 0 0 22px 22px; padding-top: calc(env(safe-area-inset-top) + 20px); padding-bottom: 16px; }
+}

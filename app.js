@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.8.0";
+const VERSION_APP = "1.8.1";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -3000,6 +3000,7 @@ const AYUDA = [
     "La estrella la marca como favorita. A− y A+ cambian el tamaño de la letra.",
     "Si tiene link, el botón «Escuchar / ver» la abre en YouTube, Spotify o donde esté. Si no, «Buscar en YouTube» la busca por el título.",
     "Si tiene acordes, aparece «Ver acordes»: abre la página donde están o los muestra debajo, si están escritos.",
+    "Si no tiene acordes, aparece «Pedir acordes a la IA»: copia el pedido con el título, el autor y el link de la canción, para pegarlo en ChatGPT, Gemini o la IA que uses.",
     "En «Ver acordes», ♭ y ♯ bajan o suben medio tono todos los acordes. Es solo para verlos: lo guardado no cambia, y «Original» los deja como están escritos. Si están escritos en otro tono, «Pasar a…» los lleva al tono de la canción.",
     "En «Cejilla» eliges el traste y verás las formas que se tocan en la guitarra; las que llevan ★ son las más fáciles.",
     "El ícono de compartir la envía por WhatsApp u otra app.",
@@ -3013,7 +3014,7 @@ const AYUDA = [
     "Mientras escribes el título, Corario te avisa si ya existe una canción igual o parecida. Tócala para verla antes de seguir llenando.",
     "Deja una línea en blanco entre estrofas: así se separan las pantallas al proyectar.",
     "En Link pega el enlace donde se puede escuchar o ver la canción. La lupa la busca en YouTube por ti.",
-    "En Acordes pega el link de una página con los acordes, o escríbelos directamente (por ejemplo, la propuesta en otro tono para un grupo de alabanza de mujeres). La lupa busca los acordes en internet.",
+    "En Acordes pega el link de una página con los acordes, o escríbelos directamente (por ejemplo, la propuesta en otro tono para un grupo de alabanza de mujeres). La lupa busca los acordes en internet, y «Pedir acordes a la IA» copia el pedido con los datos de la canción.",
     "Los temas los puedes escribir separados por coma o tocar los que ya existen.",
     "Al final del formulario está la casilla «🔒 Inmodificable». Al actualizar la base de canciones se reemplazan todas, también las que editaste, excepto las que tienen esta marca. Si no quieres perder tus cambios, márcala: se queda siempre tal como la dejaste. Puedes quitarla cuando quieras editando la canción.",
     "Al guardar una canción nueva, Corario te pregunta si la quieres compartir en la página de Facebook de Corario Abel.",
@@ -3026,7 +3027,9 @@ const AYUDA = [
     "En «Ver acordes», ♭ baja medio tono y ♯ lo sube. Con «Original» vuelven a verse como los pegaste. Si pegaste un enlace, la app solo abre esa página.",
     "Cejilla: si cantan en La y eliges Cejilla 2, verás las formas de Sol. El guitarrista toca acordes de Sol con la cejilla en el traste 2, y suena en La.",
     "Para un comité con voces de hombres y mujeres, el tono original suele quedar incómodo. Pide a la IA (ChatGPT, Gemini o la que uses) una sola versión en un tono cómodo para todos: abre la canción y toca «Pedir acordes a la IA». Copia el texto con el título, el autor y el link ya puestos; pégalo en tu IA. Si la canción ya tiene acordes, el botón está al editarla, debajo del campo Acordes.",
-    "Cuando la IA responda, pega en Acordes solo desde «PROPUESTA» hacia abajo y pon en Tono el de esa propuesta.",
+    "Cuando la IA responda, copia solo desde «PROPUESTA» hacia abajo. Vuelve a Corario, toca «Pegar los acordes», pégalos en el campo Acordes, pon en Tono el de esa propuesta y guarda.",
+    "La app no trae los acordes sola: prepara el pedido, y la respuesta la da la IA que uses.",
+    "¿La canción no está en Corario? El botón de abajo copia el mismo pedido en blanco: cambia lo que está entre corchetes.",
     "La IA se equivoca con los acordes y a veces los inventa, sobre todo en coros poco conocidos. Que un músico los pruebe con la grabación antes de usarlos en el culto.",
     "Si un día necesitan otro tono, cámbialo en la lista de ese culto. La canción queda igual.",
   ], PEDIDO_ACORDES],

@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.7.0";
+const VERSION_APP = "1.7.1";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -1902,19 +1902,19 @@ function pantallaPopurri() {
   };
 }
 
-/** Los temas que contienen lo escrito (sin importar tildes ni mayúsculas); primero los que empiezan así. */
+/** Los temas que empiezan por lo escrito (sin importar tildes ni mayúsculas). Si ninguno empieza así, los que lo contienen. */
 function filtrarTemas(temas, texto) {
   const q = paraBuscar(texto);
   if (!q) return temas;
   const empieza = [], contiene = [];
   temas.forEach(t => { const n = paraBuscar(t); if (n.startsWith(q)) empieza.push(t); else if (n.includes(q)) contiene.push(t); });
-  return [...empieza, ...contiene];
+  return empieza.length ? empieza : contiene;
 }
 
 /** Lista de temas con buscador. Va arriba en el teléfono para que el teclado no la tape. */
 function dialogoTema(temas, actual, alElegir) {
   abrirDialogo(`<h3>Tema</h3>
-    <div class="buscador">${ico("buscar")}<input id="tmQ" type="search" placeholder="Buscar tema" aria-label="Buscar tema" autocomplete="off" enterkeyhint="search"></div>
+    <div class="buscador">${ico("buscar")}<input id="tmQ" type="search" placeholder="Empieza por…" aria-label="Buscar tema" autocomplete="off" enterkeyhint="search"></div>
     <div class="menu lista-temas" id="tmLista"></div>
     <div class="pie"><button class="boton borde" id="tmNo">Cancelar</button></div>`, () => $("#dialogo").classList.remove("arriba"));
   $("#dialogo").classList.add("arriba");
@@ -2956,7 +2956,7 @@ const AYUDA = [
   ]],
   ["Filtros, mismo tono y ritmo, y flechas de tono", [
     "Además de los tres botones, hay filtros de Favoritas, Mis canciones, Tono, Ritmo y Tema.",
-    "En Tema se abre una lista con un buscador: escribe parte del nombre (por ejemplo «ora») y toca el tema que quieras. «Todos» quita el filtro.",
+    "En Tema se abre una lista con un buscador: escribe con qué empieza (con «E» salen Esperanza, Evangelistico…) y toca el tema que quieras. «Todos» quita el filtro.",
     "La X al final de los filtros reinicia todo y vuelve al listado original en cualquier momento.",
     "Mantén oprimida una canción del listado para ver todas las que tienen su mismo tono y ritmo. Sirve para armar enlaces de alabanza sin cambiar de tonalidad.",
     "La canción que oprimiste queda de primera, resaltada como CANCIÓN BASE: es con la que se empieza a ministrar. Sigue arriba aunque cambies de tono con las flechas.",

@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.8.1";
+const VERSION_APP = "1.8.2";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -2918,9 +2918,10 @@ Coro: G | A | D | Bm
 
 Reglas:
 - Acordes en letras (C, D, Em, F#m, Bb, D/F#), separados con |
-- Una parte de la canción por renglón: Intro, Estrofa, Pre-coro, Coro, Puente, Final.
+- Una parte de la canción por renglón: Intro, Estrofa, Pre-coro, Coro, Puente, Final. Si no tiene alguna, no la pongas.
+- Los acordes del formato son solo un ejemplo: no los copies, pon los de esta canción.
 - No escribas la letra ni explicaciones dentro de los acordes.
-- Si no estás seguro de un acorde, dímelo aparte. No lo inventes.`;
+- Si no estás seguro de un acorde, escribe (?). No lo inventes.`;
 /** El pedido con los datos de la canción ya puestos. Lo que no tiene, no se menciona. */
 function pedidoAcordes(c) {
   const v = s => (s || "").trim();
@@ -2937,7 +2938,7 @@ async function pedirAcordesIA(c, irAPegar = null) {
       <li>${irAPegar ? "Vuelve aquí, toca «Pegar los acordes»" : "Vuelve aquí"} y pégalos en el campo Acordes.</li>
       <li>En Tono pon el de la propuesta y guarda.</li>
     </ol>
-    <p>La IA se puede equivocar o inventar acordes: que un músico los pruebe antes del culto.</p>
+    <p>La IA se puede equivocar o inventar acordes, y marca con (?) los que no tiene seguros: que un músico los pruebe antes del culto.</p>
     <div class="pie">${irAPegar ? `<button class="boton borde" id="iaNo">Cerrar</button><button class="boton" id="iaPegar">Pegar los acordes</button>` : `<button class="boton" id="iaNo">Entendido</button>`}</div>`);
   $("#iaNo").onclick = cerrarDialogo;
   if (irAPegar) $("#iaPegar").onclick = () => { cerrarDialogo(); irAPegar(); };
@@ -3028,7 +3029,7 @@ const AYUDA = [
     "Cejilla: si cantan en La y eliges Cejilla 2, verás las formas de Sol. El guitarrista toca acordes de Sol con la cejilla en el traste 2, y suena en La.",
     "Para un comité con voces de hombres y mujeres, el tono original suele quedar incómodo. Pide a la IA (ChatGPT, Gemini o la que uses) una sola versión en un tono cómodo para todos: abre la canción y toca «Pedir acordes a la IA». Copia el texto con el título, el autor y el link ya puestos; pégalo en tu IA. Si la canción ya tiene acordes, el botón está al editarla, debajo del campo Acordes.",
     "Cuando la IA responda, copia solo desde «PROPUESTA» hacia abajo. Vuelve a Corario, toca «Pegar los acordes», pégalos en el campo Acordes, pon en Tono el de esa propuesta y guarda.",
-    "La app no trae los acordes sola: prepara el pedido, y la respuesta la da la IA que uses.",
+    "La app no trae los acordes sola: prepara el pedido, y la respuesta la da la IA que uses. Si la IA no está segura de un acorde, lo marca con (?): que un músico lo revise y ponga el correcto.",
     "¿La canción no está en Corario? El botón de abajo copia el mismo pedido en blanco: cambia lo que está entre corchetes.",
     "La IA se equivoca con los acordes y a veces los inventa, sobre todo en coros poco conocidos. Que un músico los pruebe con la grabación antes de usarlos en el culto.",
     "Si un día necesitan otro tono, cámbialo en la lista de ese culto. La canción queda igual.",

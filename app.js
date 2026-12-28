@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.11.0";
+const VERSION_APP = "1.11.1";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -1566,7 +1566,7 @@ function compasesDe(l, piezas) {
   const compas = piezas.map(p => l.slice(0, p.ini).split("|").length - 1);
   const r = compas.map((m, i) => ({ n: compas.filter(x => x === m).length, k: i - compas.indexOf(m), mas: 0, barras: true }));
   l.split("|").forEach((t, m) => {
-    if (!/^\s*%\s*$/.test(t)) return;
+    if (!/^\s*(%|\(\?\))\s*$/.test(t)) return;   // (?): un compás dudoso, sigue el acorde anterior
     const i = compas.findLastIndex ? compas.findLastIndex(x => x < m) : compas.filter(x => x < m).length - 1;
     if (i >= 0) r[i].mas++;
   });
@@ -3338,21 +3338,25 @@ const PEDIDO_ACORDES = `Necesito los acordes de la canción "[TÍTULO]" de [AUTO
 
 Son para el comité de alabanza de una congregación donde cantan juntos hombres y mujeres.
 
-1. Dime el tono original y, si lo sabes, la nota más baja y la más alta de la melodía.
+1. Dime el tono original, el compás (4/4, 3/4, 6/8…), el tempo aproximado en golpes por minuto y, si lo sabes, la nota más baja y la más alta de la melodía.
 2. Escoge UN solo tono cómodo para la congregación: que la melodía quede, en lo posible, entre La y Re (máximo Mi), con los hombres una octava abajo de las mujeres. Entre dos tonos parecidos, prefiere el más fácil en guitarra.
 3. Entrega los acordes solo en ese tono, exactamente con este formato y sin tablas ni negritas:
 
 PROPUESTA PARA CONGREGACIÓN: Re mayor (D)
 Intro: D | A | Bm | G
-Estrofa: D | A | Bm | G
-Coro: G | A | D | Bm
+Estrofa: D | % | Bm | G A
+Coro: G | A | D | %
 
 Reglas:
-- Acordes en letras (C, D, Em, F#m, Bb, D/F#), separados con |
+- Acordes en letras (C, D, Em, F#m, Bb, D/F#).
+- Las barras | separan los compases: cada espacio entre dos barras es UN compás completo de la canción.
+- Si en un compás hay dos o más acordes, escríbelos juntos, separados por un espacio: | G A |
+- Si un acorde dura más de un compás, escribe % en cada compás siguiente: D | % (nunca al comienzo de un renglón).
+- Pon todos los compases de cada parte, para que la duración sea la real.
 - Una parte de la canción por renglón: Intro, Estrofa, Pre-coro, Coro, Puente, Final. Si no tiene alguna, no la pongas.
 - Los acordes del formato son solo un ejemplo: no los copies, pon los de esta canción.
 - No escribas la letra ni explicaciones dentro de los acordes.
-- Si no estás seguro de un acorde, escribe (?). No lo inventes.`;
+- Si no estás seguro de un acorde, escribe (?) en su compás. No lo inventes.`;
 /** El pedido con los datos de la canción ya puestos. Lo que no tiene, no se menciona. */
 function pedidoAcordes(c) {
   const v = s => (s || "").trim();
@@ -3454,13 +3458,15 @@ const AYUDA = [
   ]],
   ["Acordes: pegarlos, cambiar el tono y pedirlos a la IA", [
     "Abre la canción, toca el lápiz, pega los acordes en el campo Acordes y guarda. Se pegan una sola vez: después la app los lleva al tono que necesites.",
-    "Puedes pegarlos encima de la letra, cada uno sobre su sílaba; por partes con barras (Coro: G | D | Em | C), o dentro de la letra entre corchetes ([Sol]Hoy vengo). Sirven en español (Sol, Lam, Re7) o en letras (G, Am, D7).",
+    "Puedes pegarlos encima de la letra, cada uno sobre su sílaba; por partes con barras (Coro: G | D | C D7 | G), o dentro de la letra entre corchetes ([Sol]Hoy vengo). Sirven en español (Sol, Lam, Re7) o en letras (G, Am, D7).",
+    "Lo mejor es con barras: cada espacio entre barras es un compás, dos acordes juntos se lo reparten y % alarga el anterior un compás más. Así «Escuchar» los toca con su duración.",
     "Escribe los acordes con mayúscula inicial y los menores pegados (Lam o Am). No mezcles letra y acordes en un mismo renglón, a menos que uses corchetes.",
     "Si pegas dos versiones, ponle a cada una un título en mayúsculas, como TONO ORIGINAL y PROPUESTA. Así la app no las mezcla.",
     "En «Ver acordes», ♭ baja medio tono y ♯ lo sube. Con «Original» vuelven a verse como los pegaste. Si pegaste un enlace, la app solo abre esa página.",
     "Cejilla: si cantan en La y eliges Cejilla 2, verás las formas de Sol. El guitarrista toca acordes de Sol con la cejilla en el traste 2, y suena en La.",
     "Para un comité con voces de hombres y mujeres, el tono original suele quedar incómodo. Pide a la IA (ChatGPT, Gemini o la que uses) una sola versión en un tono cómodo para todos: abre la canción y toca «Pedir acordes a la IA». Copia el texto con el título, el autor y el link ya puestos; pégalo en tu IA. Si la canción ya tiene acordes, el botón está al editarla, debajo del campo Acordes.",
     "Cuando la IA responda, copia solo desde «PROPUESTA» hacia abajo. Vuelve a Corario, toca «Pegar los acordes», pégalos en el campo Acordes, pon en Tono el de esa propuesta y guarda.",
+    "El pedido le dice a la IA que escriba los acordes por compases, con barras, y que te diga el compás y el tempo. Esos dos no se guardan solos: ponlos en el botón ♩ de «Ver acordes». El compás de 4/4 son 4 golpes; el de 3/4, 3; y el de 6/8, 2.",
     "La app no trae los acordes sola: prepara el pedido, y la respuesta la da la IA que uses. Si la IA no está segura de un acorde, lo marca con (?): que un músico lo revise y ponga el correcto.",
     "¿La canción no está en Corario? El botón de abajo copia el mismo pedido en blanco: cambia lo que está entre corchetes.",
     "La IA se equivoca con los acordes y a veces los inventa, sobre todo en coros poco conocidos. Que un músico los pruebe con la grabación antes de usarlos en el culto.",

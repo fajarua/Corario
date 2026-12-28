@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.10.0";
+const VERSION_APP = "1.11.0";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -57,7 +57,7 @@ const FUENTES = [
   { n: "Clásica", familia: "Georgia, 'Times New Roman', serif", peso: 500 },
   { n: "Negrita", familia: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", peso: 700 },
 ];
-const PREF_INICIAL = { fondo: 0, paleta: 0, proyeccion: 0, fuente: 0, cursiva: false, tamLetra: 18, tamProyeccion: 34, fondoMatiz: 210, fondoPersOscuro: false, bienvenida: false, velAcordes: 1 };
+const PREF_INICIAL = { fondo: 0, paleta: 0, proyeccion: 0, fuente: 0, cursiva: false, tamLetra: 18, tamProyeccion: 34, fondoMatiz: 210, fondoPersOscuro: false, bienvenida: false, metronomo: false };
 
 // ---------- Íconos ----------
 const P = {
@@ -1326,7 +1326,6 @@ const formaFacil = k => (k.menor ? [9, 4, 2] : [0, 7, 2, 9, 4]).includes(k.t);
  * nada mientras nadie toque un acorde. Las notas son las de una guitarra en las primeras posiciones; la cejilla las sube.
  */
 const CUERDAS = [40, 45, 50, 55, 59, 64], TASA_AUDIO = 22050;   // Mi La Re Sol Si Mi
-const VELOCIDADES = [["Lento", 2.8], ["Normal", 1.9], ["Rápido", 1.2]];   // segundos que dura cada acorde
 
 /** "m7" → { claves: notas que no pueden faltar, todas }, en semitonos desde la raíz. */
 function notasDe(sufijo) {
@@ -1433,36 +1432,43 @@ function abrirAudio() {
   if (audioAc.state !== "running") audioAc.resume().catch(() => {});
   return audioAc;
 }
-function callarCuerda(i, cuando) {
-  const v = vocesAc[i]; if (!v) return;
-  vocesAc[i] = null;
+const vivasAc = new Set();   // todo lo que suena o está por sonar, para poder callarlo de una vez
+function soltarSonido(b, fuerza, cuando) {
+  const f = audioAc.createBufferSource(), g = audioAc.createGain(), v = { f, g };
+  f.buffer = b; g.gain.value = fuerza; f.connect(g); g.connect(salidaAc);
+  vivasAc.add(v); f.onended = () => vivasAc.delete(v); f.start(cuando);
+  return v;
+}
+function callar(v, cuando) {
   v.g.gain.setTargetAtTime(0, cuando, 0.03);
   try { v.f.stop(cuando + 0.25); } catch { /* ya terminó */ }
 }
-/** Un rasgueo hacia abajo de las [cuerdas]; el [suave] es el del medio del compás, solo en las agudas. */
+const aBuffer = datos => { const b = audioAc.createBuffer(1, datos.length, TASA_AUDIO); b.getChannelData(0).set(datos); return b; };
+/** Un rasgueo hacia abajo de las [cuerdas]; el [suave] es el de los otros golpes del compás, solo en las agudas. */
 function rasguear(cuerdas, cejilla, cuando, suave = false) {
   let k = 0;
   cuerdas.forEach((n, i) => {
     if (suave && i < 2) return;
-    callarCuerda(i, cuando);
+    if (vocesAc[i]) { callar(vocesAc[i], cuando); vocesAc[i] = null; }
     if (n == null) return;
     const midi = n + cejilla;
-    if (!cuerdasListas.has(midi)) {
-      const datos = cuerdaPulsada(midi), b = audioAc.createBuffer(1, datos.length, TASA_AUDIO);
-      b.getChannelData(0).set(datos); cuerdasListas.set(midi, b);
-    }
-    const f = audioAc.createBufferSource(), g = audioAc.createGain();
-    f.buffer = cuerdasListas.get(midi); g.gain.value = suave ? 0.4 : 0.8;
-    f.connect(g); g.connect(salidaAc); f.start(cuando + k++ * (suave ? 0.012 : 0.022));
-    vocesAc[i] = { f, g };
+    if (!cuerdasListas.has(midi)) cuerdasListas.set(midi, aBuffer(cuerdaPulsada(midi)));
+    vocesAc[i] = soltarSonido(cuerdasListas.get(midi), suave ? 0.4 : 0.8, cuando + k++ * (suave ? 0.012 : 0.022));
   });
+}
+/** El clic del metrónomo; el [fuerte] es el primer golpe del compás. */
+function clicMetronomo(cuando, fuerte) {
+  const id = fuerte ? "clic1" : "clic2", f = fuerte ? 1800 : 1200;
+  if (!cuerdasListas.has(id)) cuerdasListas.set(id, aBuffer(Float32Array.from({ length: 900 }, (_, i) => Math.sin(2 * Math.PI * f * i / TASA_AUDIO) * Math.exp(-i / 130))));
+  soltarSonido(cuerdasListas.get(id), fuerte ? 0.9 : 0.5, cuando);
 }
 function pararAcordes() {
   if (!sonandoAc) return;
   const s = sonandoAc; sonandoAc = null;
   clearTimeout(s.reloj); s.pintar(false);
   s.luz?.then(l => l?.release()).catch(() => {});
-  for (let i = 0; i < 6; i++) callarCuerda(i, audioAc.currentTime);
+  for (const v of vivasAc) { v.g.gain.cancelScheduledValues(0); callar(v, audioAc.currentTime); }
+  vocesAc = [];
   // El audio se duerme para no gastar batería.
   clearTimeout(dormirAc); dormirAc = setTimeout(() => audioAc.suspend().catch(() => {}), 1500);
 }
@@ -1473,17 +1479,17 @@ function acordesTocables(texto, suena) {
   const piezas = [];
   const html = texto.replace(/\r/g, "").split("\n").map((l, n) => {
     const r = leerRenglon(l); if (!r) return esc(l);
-    let sal = "", pos = 0;
-    for (const p of r.piezas) {
+    let sal = "", pos = 0; const compases = compasesDe(l, r.piezas);
+    for (const [j, p] of r.piezas.entries()) {
       sal += esc(l.slice(pos, p.ini)) + `<span class="ac" data-ac="${piezas.length}">${esc(p.s)}</span>`;
-      pos = p.ini + p.s.length; piezas.push({ s: p.s, suena: suena(n) });
+      pos = p.ini + p.s.length; piezas.push({ s: p.s, suena: suena(n), ...compases[j] });
     }
     return sal + esc(l.slice(pos));
   }).join("\n");
   return { html, piezas };
 }
 /** Tocar un acorde lo hace sonar; «Escuchar» los toca todos en orden y resalta el que va sonando. */
-function ponerSonido(caja, piezas, cejilla) {
+function ponerSonido(caja, c, piezas, cejilla) {
   const marcas = [...caja.querySelectorAll("[data-ac]")], boton = caja.querySelector("[data-oir]");
   const seVe = m => { const r = m.getBoundingClientRect(); return r.top > 120 && r.bottom < innerHeight - 90; };
   let actual = null;
@@ -1496,25 +1502,118 @@ function ponerSonido(caja, piezas, cejilla) {
   const sonar = (i, todos) => {
     const s = sonandoAc; if (!s) return;
     if (!caja.isConnected || caja.offsetParent === null) { pararAcordes(); return; }
-    const dura = todos ? VELOCIDADES[pref.velAcordes]?.[1] || 1.9 : 2.6, cuerdas = cuerdasDe(piezas[i].s);
-    const cuando = Math.max(audioAc.currentTime + 0.05, s.cuando);
-    resaltar(i); rasguear(cuerdas, cejilla, cuando);
-    if (todos) rasguear(cuerdas, cejilla, cuando + dura / 2, true);
-    s.cuando = cuando + dura;
-    const sig = todos ? piezas.findIndex((p, j) => j > i && p.suena === piezas[i].suena) : -1;
-    s.reloj = setTimeout(() => sig < 0 ? pararAcordes() : sonar(sig, true), Math.max(50, (s.cuando - audioAc.currentTime) * 1000 - 60));
+    const p = piezas[i], cuerdas = cuerdasDe(p.s), cuando = Math.max(audioAc.currentTime + 0.03, s.cuando);
+    rasguear(cuerdas, cejilla, cuando);
+    if (todos) {
+      const t = tempoDe(c), pulso = 60 / t.bpm, { dura, fase } = golpesDe(p.n, p.k, t.golpes), total = dura + p.mas * t.golpes;
+      for (let g = Math.ceil(fase - 1e-6); g < fase + total - 1e-6; g++) {
+        const en = cuando + (g - fase) * pulso, enCompas = g % t.golpes;
+        if (pref.metronomo) clicMetronomo(en, enCompas === 0);
+        if (g - fase < 0.01) continue;
+        if (enCompas === 0) rasguear(cuerdas, cejilla, en);
+        else if (t.golpes < 4 || enCompas === 2) rasguear(cuerdas, cejilla, en, true);
+      }
+      s.cuando = cuando + total * pulso;
+    } else s.cuando = cuando + 2.6;
+    const falta = x => Math.max(0, (x - audioAc.currentTime) * 1000);
+    setTimeout(() => { if (sonandoAc === s) resaltar(i); }, falta(cuando));
+    const sig = todos ? piezas.findIndex((x, j) => j > i && x.suena === p.suena) : -1;
+    // El siguiente se prepara un poco antes, para que caiga justo a tiempo.
+    s.reloj = setTimeout(() => sig < 0 ? pararAcordes() : sonar(sig, true), sig < 0 ? falta(s.cuando) : falta(s.cuando - 0.2));
   };
   const empezar = (i, todos) => {
     pararAcordes();
     if (!abrirAudio()) { aviso("Este navegador no puede tocar los acordes"); return; }
     sonandoAc = { pintar, cuando: 0, todos, luz: todos ? navigator.wakeLock?.request("screen").catch(() => null) : null };
     if (todos) pintar(true);
-    sonar(i, todos);
+    resaltar(i); sonar(i, todos);
   };
   boton.onclick = () => { if (sonandoAc?.todos && sonandoAc.pintar === pintar) pararAcordes(); else empezar(Math.max(0, piezas.findIndex(p => p.suena)), true); };
   // Si ya van sonando todos, tocar un acorde sigue desde ahí.
-  caja.querySelector("pre").onclick = e => { const m = e.target.closest("[data-ac]"); if (m) empezar(+m.dataset.ac, !!sonandoAc?.todos && sonandoAc.pintar === pintar); };
-  caja.querySelector("[data-vel]").onchange = e => { pref.velAcordes = +e.target.value; guardarPref(); };
+  // Los acordes son pequeños para el dedo: también vale tocar muy cerca.
+  const lejos = (m, e) => { const r = m.getBoundingClientRect(); return Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); };
+  caja.querySelector("pre").onclick = e => {
+    const m = e.target.closest("[data-ac]") || marcas.reduce((a, b) => (a && lejos(a, e) <= lejos(b, e) ? a : b), null);
+    if (m && lejos(m, e) <= 14) empezar(+m.dataset.ac, !!sonandoAc?.todos && sonandoAc.pintar === pintar);
+  };
+  const bt = caja.querySelector("[data-tempo]"), ponerNumero = () => { bt.textContent = "♩ = " + tempoDe(c).bpm; };
+  ponerNumero(); bt.onclick = () => dialogoTempo(c, piezas.some(p => p.barras), ponerNumero);
+}
+
+// ---------- Tempo de cada canción (tempos: { uuid: "golpes por minuto/golpes por acorde" }; igual que en Android: data/Tempo.kt) ----------
+const K_TEMPOS = "corario-tempos", TEMPO_RITMO = { Lento: 72, Moderado: 96, "Rápido": 126 };
+let tempos = leerJSON(K_TEMPOS, {});
+function leerTempo(s) {
+  const m = /^(\d{2,3})\/([234])$/.exec(s || ""); if (!m || +m[1] < 40 || +m[1] > 220) return null;
+  return { bpm: +m[1], golpes: +m[2] };
+}
+const tempoInicial = c => ({ bpm: TEMPO_RITMO[c.ritmo] || 96, golpes: 4 });
+const tempoDe = c => leerTempo(tempos[c.uuid]) || tempoInicial(c);
+function ponerTempo(c, t) {
+  const i = tempoInicial(c);
+  if (!t || t.bpm === i.bpm && t.golpes === i.golpes) delete tempos[c.uuid]; else tempos[c.uuid] = t.bpm + "/" + t.golpes;
+  guardarJSON(K_TEMPOS, tempos);
+}
+/** Cuántos golpes dura el acorde [k] de los [n] que comparten un compás de [g], y en qué golpe empieza. */
+function golpesDe(n, k, g) {
+  if (n > g) return { dura: g / n, fase: k * g / n };
+  const base = Math.floor(g / n), resto = g % n;
+  return { dura: base + (k < resto ? 1 : 0), fase: k * base + Math.min(k, resto) };
+}
+/** Los acordes de un renglón con barras: cuántos comparten su compás, cuál es y cuántos compases más lo alarga el signo %. */
+function compasesDe(l, piezas) {
+  if (!l.includes("|")) return piezas.map(() => ({ n: 1, k: 0, mas: 0 }));
+  const compas = piezas.map(p => l.slice(0, p.ini).split("|").length - 1);
+  const r = compas.map((m, i) => ({ n: compas.filter(x => x === m).length, k: i - compas.indexOf(m), mas: 0, barras: true }));
+  l.split("|").forEach((t, m) => {
+    if (!/^\s*%\s*$/.test(t)) return;
+    const i = compas.findLastIndex ? compas.findLastIndex(x => x < m) : compas.filter(x => x < m).length - 1;
+    if (i >= 0) r[i].mas++;
+  });
+  return r;
+}
+/** Golpes por minuto según los [toques] del dedo (en milisegundos), o null si todavía son pocos. */
+function tempoDeToques(toques) {
+  if (toques.length < 3) return null;
+  return Math.min(220, Math.max(40, Math.round(60000 * (toques.length - 1) / (toques[toques.length - 1] - toques[0]))));
+}
+function dialogoTempo(c, conBarras, alCambiar) {
+  let t = tempoDe(c), toques = [];
+  abrirDialogo(`<h3>Tempo</h3><p>«${esc(c.titulo)}»</p>
+    <div class="tempo-num"><button class="mini-tono" data-mas="-1" aria-label="Más lento">−</button>
+      <div><b id="tpNum"></b><small>golpes por minuto</small></div>
+      <button class="mini-tono" data-mas="1" aria-label="Más rápido">+</button></div>
+    <input type="range" id="tpBarra" min="40" max="220" aria-label="Golpes por minuto">
+    <button class="boton tonal ancho tempo-dedo" id="tpDedo">Marcar con el dedo</button>
+    <p id="tpNota">Toca el botón varias veces, al ritmo de la canción.</p>
+    <p><b>Golpes por ${conBarras ? "compás" : "acorde"}</b></p>
+    <div class="tempo-golpes">${[2, 3, 4].map(n => `<button data-golpes="${n}">${n}</button>`).join("")}</div>
+    ${conBarras ? `<p>Los acordes que están entre dos barras | se reparten el compás.</p>` : ""}
+    <label class="fila-check"><input type="checkbox" class="check" id="tpClic" ${pref.metronomo ? "checked" : ""}> Metrónomo (un clic en cada golpe)</label>
+    <div class="pie"><button class="boton borde" id="tpInicial">Volver al inicial</button><button class="boton" id="tpListo">Listo</button></div>`);
+  const poner = n => {
+    t = n; ponerTempo(c, t);
+    $("#tpNum").textContent = t.bpm; $("#tpBarra").value = t.bpm;
+    $$("[data-golpes]").forEach(b => { b.classList.toggle("activo", +b.dataset.golpes === t.golpes); b.setAttribute("aria-pressed", +b.dataset.golpes === t.golpes); });
+    $("#tpInicial").hidden = !tempos[c.uuid];
+    alCambiar();
+  };
+  poner(t);
+  $$("[data-mas]").forEach(b => b.onclick = () => poner({ ...t, bpm: Math.min(220, Math.max(40, t.bpm + +b.dataset.mas)) }));
+  $("#tpBarra").oninput = e => poner({ ...t, bpm: +e.target.value });
+  $$("[data-golpes]").forEach(b => b.onclick = () => poner({ ...t, golpes: +b.dataset.golpes }));
+  const marcar = ahora => {
+    if (toques.length && ahora - toques[toques.length - 1] > 2000) toques = [];
+    toques = [...toques, ahora].slice(-8);
+    const bpm = tempoDeToques(toques);
+    $("#tpNota").textContent = bpm ? "Sigue tocando para ajustarlo mejor." : "Sigue tocando…";
+    if (bpm) poner({ ...t, bpm });
+  };
+  $("#tpDedo").onpointerdown = e => marcar(e.timeStamp);
+  $("#tpDedo").onclick = e => { if (e.detail === 0) marcar(e.timeStamp); };   // con el teclado
+  $("#tpClic").onchange = e => { pref.metronomo = e.target.checked; guardarPref(); };
+  $("#tpInicial").onclick = () => { toques = []; ponerTempo(c, null); poner(tempoInicial(c)); };
+  $("#tpListo").onclick = cerrarDialogo;
 }
 
 /** Pinta en [caja] los acordes con sus controles: ♭ ♯, cejilla y volver a como están escritos. */
@@ -1541,11 +1640,11 @@ function montarAcordes(caja, c, tonoInicial = null) {
         ${suyo && actual !== suyo ? `<button class="enlace" data-suyo>Pasar a ${esc(suyo)}</button>` : ""}
       </div>${cejilla ? `<div class="nota-cejilla">Con la cejilla en el traste ${cejilla} suena en ${esc(actual)}.</div>` : ""}
       <div class="oir-acordes"><button class="boton tonal" data-oir>${ico("play")}Escuchar</button>
-        <select data-vel aria-label="Velocidad">${VELOCIDADES.map(([n], i) => `<option value="${i}" ${i === pref.velAcordes ? "selected" : ""}>${n}</option>`).join("")}</select>
+        <button class="boton borde" data-tempo aria-label="Cambiar el tempo"></button>
         <small>o toca un acorde</small></div>` : "")
       + `<pre class="caja-acordes">${vista ? vista.html : esc(c.acordes)}</pre>`;
     caja.querySelectorAll("[data-paso]").forEach(b => b.onclick = () => { tono = moverTono(actual, +b.dataset.paso); pintar(); });
-    if (prep) ponerSonido(caja, vista.piezas, cejilla);
+    if (prep) ponerSonido(caja, c, vista.piezas, cejilla);
     if (prep) caja.querySelector(".tono-acordes select").onchange = e => { cejilla = +e.target.value; pintar(); };
     const ps = caja.querySelector("[data-suyo]"); if (ps) ps.onclick = () => { tono = suyo; pintar(); };
     const o = caja.querySelector("[data-original]"); if (o) o.onclick = () => { tono = null; cejilla = 0; pintar(); };
@@ -2788,6 +2887,7 @@ async function exportarRespaldo() {
     listas: listas.map(l => ({ nombre: l.nombre, fecha: l.fecha, canciones: l.canciones.join(","), creada: l.creada, tonos: l.tonos || {}, partes: l.partes || {} })),
     historial,
     agenda,
+    tempos,
   };
   const nombre = "corario-respaldo-" + new Date().toISOString().slice(0, 10) + ".json";
   const archivo = new File([JSON.stringify(r)], nombre, { type: "application/json" });
@@ -2866,6 +2966,11 @@ function restaurar(texto, opciones = {}) {
   }
   canciones.forEach(c => { if (favs.has(c.uuid)) c.favorita = true; });
   mezclarHistorial(r.historial);
+  // El tempo de los acordes también es personal: se agrega el de las canciones que aquí no lo tengan.
+  if (!esBase && r.tempos && typeof r.tempos === "object") {
+    for (const [u, t] of Object.entries(r.tempos)) if (!leerTempo(tempos[u]) && leerTempo(t)) tempos[u] = t;
+    guardarJSON(K_TEMPOS, tempos);
+  }
   // La agenda solo viaja en un respaldo personal; se agregan las anotaciones que no estén.
   let notasNuevas = 0;
   if (!esBase && Array.isArray(r.agenda)) {
@@ -3365,9 +3470,13 @@ const AYUDA = [
     "Abre una canción que tenga acordes escritos y toca «Ver acordes». También sirve en las letras seguidas.",
     "Toca cualquier acorde y suena como en una guitarra. Es útil para quien está aprendiendo o para confirmar el tono antes de cantar.",
     "«Escuchar» toca todos los acordes en orden y resalta el que va sonando; «Parar» lo detiene. Si mientras suena tocas otro acorde, sigue desde ahí.",
-    "Al lado eliges la velocidad: Lento, Normal o Rápido.",
+    "El botón ♩ que está al lado muestra el tempo, en golpes por minuto. Tócalo para cambiarlo: con − y +, con la barra, o con «Marcar con el dedo», tocando el botón varias veces al ritmo de la canción.",
+    "Ahí mismo eliges cuántos golpes dura cada acorde: 2, 3 o 4. El 3 sirve para las canciones con ritmo de vals.",
+    "Si los acordes están escritos con barras (G | D | C D7 | G), cada espacio entre barras es un compás y los acordes que están juntos se lo reparten: Do y Re7 duran la mitad cada uno. El signo % alarga el acorde anterior un compás más.",
+    "«Metrónomo» agrega un clic en cada golpe, más fuerte al comienzo del compás.",
+    "El tempo queda guardado en cada canción, en tu teléfono y en tu respaldo. Si no lo has puesto, la app usa uno según el ritmo: Lento 72, Moderado 96 y Rápido 126. «Volver al inicial» quita el tuyo.",
     "Suena en el tono que tengas en pantalla: si lo subes o bajas con ♭ y ♯, o pones cejilla, se oye con ese cambio.",
-    "Es una guía para ensayar los cambios, no una pista: no trae la melodía y todos los acordes duran lo mismo, porque lo escrito no dice cuánto dura cada uno.",
+    "Es una guía para ensayar los cambios, no una pista: no trae la melodía. Si los acordes están encima de la letra, sin barras, todos duran lo mismo, porque lo escrito no dice cuánto dura cada uno.",
     "Si pegaste dos versiones, «Escuchar» toca la que está en el tono que muestra la app. Para oír la otra, toca «Escuchar» y luego un acorde de esa versión.",
     "Si la canción solo tiene el link de una página, no hay acordes para tocar: pégalos escritos en el campo Acordes.",
     "¿No se oye? Sube el volumen de música del teléfono y, en el iPhone, revisa que no esté en silencio.",

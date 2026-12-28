@@ -424,3 +424,13 @@ button.opcion { width: 100%; text-align: left; background: none; border: 0; font
   .velo.arriba { align-items: flex-start; }
   .velo.arriba .hoja { border-radius: 0 0 22px 22px; padding-top: calc(env(safe-area-inset-top) + 20px); padding-bottom: 16px; }
 }
+/* Partes que se cantan de una canción */
+.item-lista .sub:has(.tono-lista) { white-space: normal; line-height: 1.9; }
+.tono-lista { white-space: nowrap; }
+.tono-lista.falta { background: var(--contenedor); color: var(--sobre-contenedor); border-color: transparent; }
+.tono-lista.falta svg { fill: currentColor; }
+.acciones-partes { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.lista-partes { max-height: 44vh; max-height: 44dvh; overflow-y: auto; }
+.lista-partes label { display: flex; gap: 12px; align-items: flex-start; padding: 10px 2px; border-top: 1px solid var(--sup3); }
+.lista-partes b { display: block; color: var(--primario); font-size: 14px; }
+.lista-partes small { display: block; font-size: 14px; line-height: 1.35; }

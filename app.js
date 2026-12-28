@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.9.0";
+const VERSION_APP = "1.10.0";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -57,7 +57,7 @@ const FUENTES = [
   { n: "Clásica", familia: "Georgia, 'Times New Roman', serif", peso: 500 },
   { n: "Negrita", familia: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", peso: 700 },
 ];
-const PREF_INICIAL = { fondo: 0, paleta: 0, proyeccion: 0, fuente: 0, cursiva: false, tamLetra: 18, tamProyeccion: 34, fondoMatiz: 210, fondoPersOscuro: false, bienvenida: false };
+const PREF_INICIAL = { fondo: 0, paleta: 0, proyeccion: 0, fuente: 0, cursiva: false, tamLetra: 18, tamProyeccion: 34, fondoMatiz: 210, fondoPersOscuro: false, bienvenida: false, velAcordes: 1 };
 
 // ---------- Íconos ----------
 const P = {
@@ -84,6 +84,7 @@ const P = {
   ajustes: "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z",
   proyectar: "M10 8v8l5-4-5-4zm9-5H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z",
   play: "M8 5v14l11-7z",
+  parar: "M6 6h12v12H6z",
   borrar: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
   agregarLista: "M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z",
   check: "M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
@@ -444,6 +445,7 @@ function render() {
   rutaActual = camino;
   cerrarDialogo();
   terminarProyeccion();
+  pararAcordes(); cuerdasListas.clear();
   const q = new URLSearchParams(consulta || "");
   const [a, b, c] = partes;
   const pestanas = $("#pestanas");
@@ -1318,14 +1320,216 @@ function acordesEn(prep, tono, cejilla = 0) {
 /** Formas fáciles en la guitarra: C, G, D, A, E y Am, Em, Dm. */
 const formaFacil = k => (k.menor ? [9, 4, 2] : [0, 7, 2, 9, 4]).includes(k.t);
 
+// ---------- Escuchar los acordes (igual que en Android: data/Guitarra.kt) ----------
+/*
+ * No hay grabaciones: cada cuerda se calcula en el momento en que se toca (cuerda pulsada de Karplus-Strong) y no se crea
+ * nada mientras nadie toque un acorde. Las notas son las de una guitarra en las primeras posiciones; la cejilla las sube.
+ */
+const CUERDAS = [40, 45, 50, 55, 59, 64], TASA_AUDIO = 22050;   // Mi La Re Sol Si Mi
+const VELOCIDADES = [["Lento", 2.8], ["Normal", 1.9], ["Rápido", 1.2]];   // segundos que dura cada acorde
+
+/** "m7" → { claves: notas que no pueden faltar, todas }, en semitonos desde la raíz. */
+function notasDe(sufijo) {
+  const f = sufijo.replace(/♯/g, "#").replace(/♭/g, "b").match(/maj|min|dim|aug|sus|add|[#b]\d+|13|11|\d|[Mm+\-°ºø]/g) || [];
+  let tercera = 4, quinta = 7, septima = null, dim = false; const extras = [];
+  const con7 = n => { if (septima == null) septima = 10; extras.push(n); };
+  for (let i = 0; i < f.length; i++) {
+    const x = f[i], sig = f[i + 1], ant = f[i - 1];
+    if (x === "m" || x === "min") tercera = 3;
+    else if (x === "-") { if (sig === "5") { quinta = 6; i++; } else if (sig === "9") { con7(1); i++; } else if (!i) tercera = 3; }
+    else if (x === "+") { if (sig === "5") { quinta = 8; i++; } else if (sig === "9") { con7(3); i++; } else if (ant === "7") septima = 11; else quinta = 8; }
+    else if (x === "maj" || x === "M") { if (ant === "7" || ["7", "9", "11", "13"].includes(sig)) septima = 11; }
+    else if (x === "dim" || x === "°" || x === "º") { tercera = 3; quinta = 6; dim = true; }
+    else if (x === "ø") { tercera = 3; quinta = 6; septima = 10; if (sig === "7") i++; }
+    else if (x === "aug") quinta = 8;
+    else if (x === "sus") { tercera = sig === "2" ? 2 : 5; if (sig === "2" || sig === "4") i++; }
+    else if (x === "add") { extras.push({ 2: 2, 4: 5, 6: 9, 9: 2, 11: 5, 13: 9 }[sig] ?? 2); i++; }
+    else if (x === "2") extras.push(2);
+    else if (x === "4") { if (tercera === 4) tercera = 5; else extras.push(5); }
+    else if (x === "5") { if (f.length === 1) tercera = null; }
+    else if (x === "6") extras.push(9);
+    else if (x === "7") { if (septima == null) septima = dim ? 9 : 10; }
+    else if (x === "9") { if (ant === "6") extras.push(2); else con7(2); }
+    else if (x === "11") con7(5);
+    else if (x === "13") con7(9);
+    else if (x === "b5" || x === "#5") quinta = x === "b5" ? 6 : 8;
+    else if (x === "b9") con7(1);
+    else if (x === "#9") con7(3);
+    else if (x === "#11" || x === "#4") extras.push(6);
+    else if (x === "b13" || x === "b6") extras.push(8);
+  }
+  const claves = [tercera, septima, ...extras, quinta !== 7 ? quinta : null].filter(n => n != null);
+  return { claves, todas: [0, ...claves, quinta] };
+}
+
+/** Las seis cuerdas (nota MIDI, o null si no suena) para tocar el acorde escrito [s]. */
+function cuerdasDe(s) {
+  const a = leerAcorde(s); if (!a) return [];
+  const { claves, todas } = notasDe(a.m[3]), pcs = todas.map(i => mod12(a.pc + i));
+  const bajo = a.m[4] ? mod12(PC_NOTA[a.m[4].toLowerCase()] + alteracion(a.m[5])) : a.pc;
+  const b = CUERDAS.findIndex(n => mod12(bajo - n) <= 4);
+  const r = CUERDAS.map((n, i) => {
+    if (i < b) return null;
+    if (i === b) return n + mod12(bajo - n);
+    for (let t = 0; t <= 4; t++) if (pcs.includes(mod12(n + t))) return n + t;
+    return null;
+  });
+  // Si a esa posición le falta una nota que define el acorde (la tercera, la séptima…), se cambia una cuerda repetida.
+  const necesarias = [...claves.map(i => mod12(a.pc + i)), a.pc], justa = mod12(a.pc + 7);
+  for (const [j, pc] of necesarias.entries()) {
+    if (r.some(n => n != null && n % 12 === pc)) continue;
+    // Primero una nota repetida, después la quinta y, si no hay más, una nota menos importante que esta.
+    const libre = nivel => CUERDAS.findIndex((n, i) => {
+      if (i <= b || mod12(pc - n) > 5) return false;
+      const actual = r[i] == null ? null : r[i] % 12;
+      return actual == null || r.filter(x => x != null && x % 12 === actual).length > 1
+        || nivel > 0 && actual === justa && !necesarias.includes(justa)
+        || nivel > 1 && necesarias.indexOf(actual) > j;
+    });
+    const i = [0, 1, 2].map(libre).find(x => x >= 0) ?? -1;
+    if (i >= 0) r[i] = CUERDAS[i] + mod12(pc - CUERDAS[i]);
+  }
+  return r;
+}
+
+/** El sonido de una cuerda pulsada en la nota [midi]. */
+function cuerdaPulsada(midi) {
+  const f = 440 * 2 ** ((midi - 69) / 12), periodo = TASA_AUDIO / f;
+  const n = Math.floor(periodo - 0.6), d = periodo - 0.5 - n, c = (1 - d) / (1 + d);   // d afina lo que no cabe en muestras enteras
+  const ruido = new Float32Array(n), linea = new Float32Array(n), sal = new Float32Array(Math.floor(TASA_AUDIO * 2.8));
+  let semilla = 12345 + midi, y1 = 0, y2 = 0, media = 0;
+  for (let i = 0; i < n; i++) {
+    semilla = (Math.imul(semilla, 1103515245) + 12345) & 0x7fffffff;
+    y1 += 0.55 * (semilla / 0x3fffffff - 1 - y1); y2 += 0.55 * (y1 - y2); ruido[i] = y2;
+  }
+  const pua = Math.max(1, Math.round(n * 0.18));   // dónde pega la uña
+  for (let i = 0; i < n; i++) { linea[i] = ruido[i] - 0.8 * ruido[(i + n - pua) % n]; media += linea[i] / n; }
+  for (let i = 0; i < n; i++) linea[i] -= media;
+  const rho = 10 ** (-3 / (f * 4.5));
+  let p = 0, antes = 0, ax = 0, ay = 0, pico = 1e-6;
+  for (let i = 0; i < sal.length; i++) {
+    const y = linea[p], x = 0.5 * (y + antes) * rho; antes = y;
+    ay = c * (x - ay) + ax; ax = x; linea[p] = ay; if (++p === n) p = 0;
+    sal[i] = y; if (Math.abs(y) > pico) pico = Math.abs(y);
+  }
+  const fin = TASA_AUDIO * 0.3;
+  for (let i = 0; i < sal.length; i++) sal[i] *= Math.min(1, (sal.length - i) / fin) / pico;
+  return sal;
+}
+
+const cuerdasListas = new Map();
+let audioAc = null, salidaAc = null, vocesAc = [], sonandoAc = null, dormirAc = 0;
+/** Prepara el audio. Hay que llamarla dentro de un toque: el navegador no deja sonar nada antes. */
+function abrirAudio() {
+  clearTimeout(dormirAc);
+  if (!audioAc) {
+    const Audio = window.AudioContext || window.webkitAudioContext; if (!Audio) return null;
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* solo en iPhone */ }
+    audioAc = new Audio();
+    salidaAc = audioAc.createGain(); salidaAc.gain.value = 0.42;
+    const parejo = audioAc.createDynamicsCompressor();
+    salidaAc.connect(parejo); parejo.connect(audioAc.destination);
+  }
+  if (audioAc.state !== "running") audioAc.resume().catch(() => {});
+  return audioAc;
+}
+function callarCuerda(i, cuando) {
+  const v = vocesAc[i]; if (!v) return;
+  vocesAc[i] = null;
+  v.g.gain.setTargetAtTime(0, cuando, 0.03);
+  try { v.f.stop(cuando + 0.25); } catch { /* ya terminó */ }
+}
+/** Un rasgueo hacia abajo de las [cuerdas]; el [suave] es el del medio del compás, solo en las agudas. */
+function rasguear(cuerdas, cejilla, cuando, suave = false) {
+  let k = 0;
+  cuerdas.forEach((n, i) => {
+    if (suave && i < 2) return;
+    callarCuerda(i, cuando);
+    if (n == null) return;
+    const midi = n + cejilla;
+    if (!cuerdasListas.has(midi)) {
+      const datos = cuerdaPulsada(midi), b = audioAc.createBuffer(1, datos.length, TASA_AUDIO);
+      b.getChannelData(0).set(datos); cuerdasListas.set(midi, b);
+    }
+    const f = audioAc.createBufferSource(), g = audioAc.createGain();
+    f.buffer = cuerdasListas.get(midi); g.gain.value = suave ? 0.4 : 0.8;
+    f.connect(g); g.connect(salidaAc); f.start(cuando + k++ * (suave ? 0.012 : 0.022));
+    vocesAc[i] = { f, g };
+  });
+}
+function pararAcordes() {
+  if (!sonandoAc) return;
+  const s = sonandoAc; sonandoAc = null;
+  clearTimeout(s.reloj); s.pintar(false);
+  s.luz?.then(l => l?.release()).catch(() => {});
+  for (let i = 0; i < 6; i++) callarCuerda(i, audioAc.currentTime);
+  // El audio se duerme para no gastar batería.
+  clearTimeout(dormirAc); dormirAc = setTimeout(() => audioAc.suspend().catch(() => {}), 1500);
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) pararAcordes(); });
+
+/** Los renglones de una caja de acordes, con cada acorde listo para tocarse. [suena]: ¿ese renglón va en «Escuchar»? */
+function acordesTocables(texto, suena) {
+  const piezas = [];
+  const html = texto.replace(/\r/g, "").split("\n").map((l, n) => {
+    const r = leerRenglon(l); if (!r) return esc(l);
+    let sal = "", pos = 0;
+    for (const p of r.piezas) {
+      sal += esc(l.slice(pos, p.ini)) + `<span class="ac" data-ac="${piezas.length}">${esc(p.s)}</span>`;
+      pos = p.ini + p.s.length; piezas.push({ s: p.s, suena: suena(n) });
+    }
+    return sal + esc(l.slice(pos));
+  }).join("\n");
+  return { html, piezas };
+}
+/** Tocar un acorde lo hace sonar; «Escuchar» los toca todos en orden y resalta el que va sonando. */
+function ponerSonido(caja, piezas, cejilla) {
+  const marcas = [...caja.querySelectorAll("[data-ac]")], boton = caja.querySelector("[data-oir]");
+  const seVe = m => { const r = m.getBoundingClientRect(); return r.top > 120 && r.bottom < innerHeight - 90; };
+  let actual = null;
+  const resaltar = i => {
+    const nueva = marcas[i] || null;
+    if (nueva && actual && seVe(actual) && !seVe(nueva)) nueva.scrollIntoView({ block: "center", behavior: "smooth" });
+    actual?.classList.remove("sonando"); nueva?.classList.add("sonando"); actual = nueva;
+  };
+  const pintar = va => { boton.innerHTML = ico(va ? "parar" : "play") + (va ? "Parar" : "Escuchar"); if (!va) resaltar(-1); };
+  const sonar = (i, todos) => {
+    const s = sonandoAc; if (!s) return;
+    if (!caja.isConnected || caja.offsetParent === null) { pararAcordes(); return; }
+    const dura = todos ? VELOCIDADES[pref.velAcordes]?.[1] || 1.9 : 2.6, cuerdas = cuerdasDe(piezas[i].s);
+    const cuando = Math.max(audioAc.currentTime + 0.05, s.cuando);
+    resaltar(i); rasguear(cuerdas, cejilla, cuando);
+    if (todos) rasguear(cuerdas, cejilla, cuando + dura / 2, true);
+    s.cuando = cuando + dura;
+    const sig = todos ? piezas.findIndex((p, j) => j > i && p.suena === piezas[i].suena) : -1;
+    s.reloj = setTimeout(() => sig < 0 ? pararAcordes() : sonar(sig, true), Math.max(50, (s.cuando - audioAc.currentTime) * 1000 - 60));
+  };
+  const empezar = (i, todos) => {
+    pararAcordes();
+    if (!abrirAudio()) { aviso("Este navegador no puede tocar los acordes"); return; }
+    sonandoAc = { pintar, cuando: 0, todos, luz: todos ? navigator.wakeLock?.request("screen").catch(() => null) : null };
+    if (todos) pintar(true);
+    sonar(i, todos);
+  };
+  boton.onclick = () => { if (sonandoAc?.todos && sonandoAc.pintar === pintar) pararAcordes(); else empezar(Math.max(0, piezas.findIndex(p => p.suena)), true); };
+  // Si ya van sonando todos, tocar un acorde sigue desde ahí.
+  caja.querySelector("pre").onclick = e => { const m = e.target.closest("[data-ac]"); if (m) empezar(+m.dataset.ac, !!sonandoAc?.todos && sonandoAc.pintar === pintar); };
+  caja.querySelector("[data-vel]").onchange = e => { pref.velAcordes = +e.target.value; guardarPref(); };
+}
+
 /** Pinta en [caja] los acordes con sus controles: ♭ ♯, cejilla y volver a como están escritos. */
 function montarAcordes(caja, c, tonoInicial = null) {
   const prep = prepararAcordes(c.acordes, c.tono);
   let tono = prep && tonoInicial && claveDe(tonoInicial) ? tonoInicial : null, cejilla = 0;
   // Tono en que se canta (el de la lista o el de la canción), por si los acordes están escritos en otro.
   const suyo = [tonoInicial, c.tono].find(claveDe) || null;
+  // Como están escritos pueden venir dos versiones: «Escuchar» toca solo la del tono que muestra la app.
+  const desde = prep ? prep.secciones.slice(0, prep.secciones.indexOf(prep.base)).reduce((n, s) => n + s.lineas.length, 0) : 0;
+  const hasta = prep ? desde + prep.base.lineas.length : 0;
   const pintar = () => {
+    pararAcordes();
     const actual = tono || prep?.tono, k = prep && claveDe(actual);
+    const cambiado = tono || cejilla, vista = prep && acordesTocables(cambiado ? acordesEn(prep, actual, cejilla) : c.acordes, n => !!cambiado || n >= desde && n < hasta);
     const forma = n => ({ t: mod12(k.t - n), menor: k.menor });
     caja.innerHTML = (prep ? `<div class="tono-acordes">
         <button class="mini-tono" data-paso="-1" aria-label="Bajar medio tono">♭</button>
@@ -1335,10 +1539,14 @@ function montarAcordes(caja, c, tonoInicial = null) {
           `<option value="${n}" ${n === cejilla ? "selected" : ""}>Cejilla ${n}: formas de ${esc(nombreClave(forma(n)))}${formaFacil(forma(n)) ? " ★" : ""}</option>`).join("")}</select>
         ${tono || cejilla ? `<button class="enlace" data-original>Original</button>` : ""}
         ${suyo && actual !== suyo ? `<button class="enlace" data-suyo>Pasar a ${esc(suyo)}</button>` : ""}
-      </div>${cejilla ? `<div class="nota-cejilla">Con la cejilla en el traste ${cejilla} suena en ${esc(actual)}.</div>` : ""}` : "")
-      + `<pre class="caja-acordes">${esc(tono || cejilla ? acordesEn(prep, actual, cejilla) : c.acordes)}</pre>`;
+      </div>${cejilla ? `<div class="nota-cejilla">Con la cejilla en el traste ${cejilla} suena en ${esc(actual)}.</div>` : ""}
+      <div class="oir-acordes"><button class="boton tonal" data-oir>${ico("play")}Escuchar</button>
+        <select data-vel aria-label="Velocidad">${VELOCIDADES.map(([n], i) => `<option value="${i}" ${i === pref.velAcordes ? "selected" : ""}>${n}</option>`).join("")}</select>
+        <small>o toca un acorde</small></div>` : "")
+      + `<pre class="caja-acordes">${vista ? vista.html : esc(c.acordes)}</pre>`;
     caja.querySelectorAll("[data-paso]").forEach(b => b.onclick = () => { tono = moverTono(actual, +b.dataset.paso); pintar(); });
-    if (prep) caja.querySelector("select").onchange = e => { cejilla = +e.target.value; pintar(); };
+    if (prep) ponerSonido(caja, vista.piezas, cejilla);
+    if (prep) caja.querySelector(".tono-acordes select").onchange = e => { cejilla = +e.target.value; pintar(); };
     const ps = caja.querySelector("[data-suyo]"); if (ps) ps.onclick = () => { tono = suyo; pintar(); };
     const o = caja.querySelector("[data-original]"); if (o) o.onclick = () => { tono = null; cejilla = 0; pintar(); };
     ajustarAcordes(caja.querySelector("pre"));
@@ -3122,6 +3330,7 @@ const AYUDA = [
     "Si no tiene acordes, aparece «Pedir acordes a la IA»: copia el pedido con el título, el autor y el link de la canción, para pegarlo en ChatGPT, Gemini o la IA que uses.",
     "En «Ver acordes», ♭ y ♯ bajan o suben medio tono todos los acordes. Es solo para verlos: lo guardado no cambia, y «Original» los deja como están escritos. Si están escritos en otro tono, «Pasar a…» los lleva al tono de la canción.",
     "En «Cejilla» eliges el traste y verás las formas que se tocan en la guitarra; las que llevan ★ son las más fáciles.",
+    "«Escuchar» toca los acordes con sonido de guitarra, y si tocas un acorde suena solo ese. Mira «Escuchar los acordes» en esta ayuda.",
     "El ícono de compartir la envía por WhatsApp u otra app.",
     "En el menú ⋮ puedes agregarla a una lista, mostrar su código QR, copiar la letra o borrarla.",
     "Debajo de los datos ves cuántas veces se ha cantado y cuándo fue la última vez; «Cantada hoy» la anota en el historial.",
@@ -3152,6 +3361,18 @@ const AYUDA = [
     "La IA se equivoca con los acordes y a veces los inventa, sobre todo en coros poco conocidos. Que un músico los pruebe con la grabación antes de usarlos en el culto.",
     "Si un día necesitan otro tono, cámbialo en la lista de ese culto. La canción queda igual.",
   ], PEDIDO_ACORDES],
+  ["Escuchar los acordes", [
+    "Abre una canción que tenga acordes escritos y toca «Ver acordes». También sirve en las letras seguidas.",
+    "Toca cualquier acorde y suena como en una guitarra. Es útil para quien está aprendiendo o para confirmar el tono antes de cantar.",
+    "«Escuchar» toca todos los acordes en orden y resalta el que va sonando; «Parar» lo detiene. Si mientras suena tocas otro acorde, sigue desde ahí.",
+    "Al lado eliges la velocidad: Lento, Normal o Rápido.",
+    "Suena en el tono que tengas en pantalla: si lo subes o bajas con ♭ y ♯, o pones cejilla, se oye con ese cambio.",
+    "Es una guía para ensayar los cambios, no una pista: no trae la melodía y todos los acordes duran lo mismo, porque lo escrito no dice cuánto dura cada uno.",
+    "Si pegaste dos versiones, «Escuchar» toca la que está en el tono que muestra la app. Para oír la otra, toca «Escuchar» y luego un acorde de esa versión.",
+    "Si la canción solo tiene el link de una página, no hay acordes para tocar: pégalos escritos en el campo Acordes.",
+    "¿No se oye? Sube el volumen de música del teléfono y, en el iPhone, revisa que no esté en silencio.",
+    "El sonido lo crea el teléfono en el momento: funciona sin internet y no gasta datos.",
+  ]],
   ["Listas de servicio", [
     "En la pestaña Listas crea una lista con nombre y fecha (por ejemplo «Culto dominical»).",
     "Toca + dentro de la lista para agregar canciones, o desde una canción usa ⋮ › Agregar a una lista.",

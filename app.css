@@ -407,6 +407,13 @@ button.opcion { width: 100%; text-align: left; background: none; border: 0; font
 .tono-acordes small { font-size: 11px; color: var(--tenue); }
 .mini-tono { width: 44px; height: 44px; border-radius: 50%; font-size: 21px; font-weight: 700; background: var(--contenedor); color: var(--sobre-contenedor); }
 .tono-acordes select { flex: 1 1 150px; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--borde); background: transparent; color: inherit; font: inherit; font-size: 14px; padding: 0 8px; }
+.oir-acordes { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+.oir-acordes .boton { min-height: 44px; min-width: 132px; }
+.oir-acordes select { height: 44px; border-radius: 12px; border: 1px solid var(--borde); background: transparent; color: inherit; font: inherit; font-size: 14px; padding: 0 8px; }
+.oir-acordes option, .tono-acordes option { background: var(--fondo); color: var(--texto); }
+.oir-acordes small { color: var(--tenue); font-size: 13px; }
+.ac { color: var(--primario); font-weight: 700; cursor: pointer; border-radius: 4px; padding: 5px 0; }
+.ac.sonando { background: var(--primario); color: var(--sobre-primario); box-shadow: 0 0 0 2px var(--primario); padding: 0; }
 .nota-cejilla { font-size: 13px; color: var(--tenue); margin-bottom: 4px; }
 .tono-lista { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--borde); border-radius: 99px; background: none; color: var(--primario); font: inherit; font-weight: 700; padding: 5px 10px; margin-right: 8px; }
 .tono-lista svg { width: 14px; height: 14px; }

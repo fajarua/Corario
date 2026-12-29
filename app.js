@@ -4,7 +4,7 @@
  * Usa los mismos formatos que la app Android: código CORARIO1 para compartir y archivo .json de respaldo/base.
  * Creado por Fausto Rueda, Miembro IPUC (@fajarua).
  */
-const VERSION_APP = "1.11.1";
+const VERSION_APP = "1.11.2";
 /** Sube este número cuando cambie catalogo.json: los teléfonos actualizan las canciones del catálogo. */
 const VERSION_CATALOGO = 1;
 const AUTOR = { nombre: "Fausto Rueda", detalle: "Miembro IPUC Cabecera", contacto: "@fajarua", correo: "corarioabel@gmail.com", ciudad: "Bucaramanga-Colombia" };
@@ -3460,6 +3460,7 @@ const AYUDA = [
     "Abre la canción, toca el lápiz, pega los acordes en el campo Acordes y guarda. Se pegan una sola vez: después la app los lleva al tono que necesites.",
     "Puedes pegarlos encima de la letra, cada uno sobre su sílaba; por partes con barras (Coro: G | D | C D7 | G), o dentro de la letra entre corchetes ([Sol]Hoy vengo). Sirven en español (Sol, Lam, Re7) o en letras (G, Am, D7).",
     "Lo mejor es con barras: cada espacio entre barras es un compás, dos acordes juntos se lo reparten y % alarga el anterior un compás más. Así «Escuchar» los toca con su duración.",
+    "¿Qué significa %? Es «seguir en el mismo acorde un compás más».",
     "Escribe los acordes con mayúscula inicial y los menores pegados (Lam o Am). No mezcles letra y acordes en un mismo renglón, a menos que uses corchetes.",
     "Si pegas dos versiones, ponle a cada una un título en mayúsculas, como TONO ORIGINAL y PROPUESTA. Así la app no las mezcla.",
     "En «Ver acordes», ♭ baja medio tono y ♯ lo sube. Con «Original» vuelven a verse como los pegaste. Si pegaste un enlace, la app solo abre esa página.",
